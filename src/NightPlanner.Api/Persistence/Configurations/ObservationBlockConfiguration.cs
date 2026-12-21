@@ -1,0 +1,44 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using NightPlanner.Domain.ObservationBlocks;
+using NightPlanner.Domain.Programs;
+using NightPlanner.Domain.Targets;
+
+namespace NightPlanner.Api.Persistence.Configurations;
+
+internal sealed class ObservationBlockConfiguration : IEntityTypeConfiguration<ObservationBlock>
+{
+    #region IEntityTypeConfiguration<ObservationBlock>
+    public void Configure(EntityTypeBuilder<ObservationBlock> builder)
+    {
+        builder.ToTable(static table =>
+        {
+            table.HasCheckConstraint("ck_observation_blocks_duration", "duration_minutes BETWEEN 5 AND 480");
+            table.HasCheckConstraint("ck_observation_blocks_max_cloud_cover", "max_cloud_cover BETWEEN 0 AND 100");
+            table.HasCheckConstraint("ck_observation_blocks_max_seeing", "max_seeing > 0");
+            table.HasCheckConstraint("ck_observation_blocks_start_window", "(earliest_start IS NULL) = (latest_start IS NULL) AND earliest_start <= latest_start");
+            table.HasCheckConstraint("ck_observation_blocks_failed_attempts", "failed_attempts BETWEEN 0 AND 3");
+        });
+        builder.HasKey(static o => o.Id);
+        builder.PrimitiveCollection(static o => o.RequiredCapabilities);
+        builder.Property(static o => o.MaxCloudCover).HasPrecision(5, 2);
+        builder.Property(static o => o.MaxSeeing).HasPrecision(5, 2);
+        builder.Property(static o => o.Status).HasConversion<string>().HasMaxLength(16);
+        builder.Property(static o => o.LastReturnReason).HasConversion<string>().HasMaxLength(16);
+        builder.HasIndex(static o => new { o.Status, o.ProgramId });
+        builder.HasOne<ScienceProgram>().WithMany().HasForeignKey(static o => o.ProgramId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Target>().WithMany().HasForeignKey(static o => o.TargetId).OnDelete(DeleteBehavior.Restrict);
+        builder.OwnsMany(static o => o.Dependencies, static dependency =>
+        {
+            dependency.ToTable("dependencies", static table =>
+            {
+                table.HasCheckConstraint("ck_dependencies_lag", "lag_minutes >= 0");
+            });
+            dependency.WithOwner().HasForeignKey("ObservationBlockId");
+            dependency.HasKey("ObservationBlockId", nameof(Dependency.PredecessorId));
+            dependency.HasOne<ObservationBlock>().WithMany().HasForeignKey(static d => d.PredecessorId).OnDelete(DeleteBehavior.Restrict);
+            dependency.HasIndex(static d => d.PredecessorId);
+        });
+    }
+    #endregion
+}
