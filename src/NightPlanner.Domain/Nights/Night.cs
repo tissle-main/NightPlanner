@@ -4,16 +4,29 @@ using NightPlanner.Domain.Sites;
 namespace NightPlanner.Domain.Nights;
 
 /// <summary>Observing night of a site and the instruments installed on its telescopes for that night.</summary>
-/// <remarks>Identified by the site and the UTC date the night starts on; the night may cross midnight UTC.</remarks>
-public sealed class Night(int siteId, DateOnly date, DateTimeOffset start, DateTimeOffset end)
+/// <remarks>
+/// Identified by the site and the local date the night starts on in the site's time zone, so "the night of 14 March"
+/// means the same as for people at the observatory. Start and end are UTC; the night may cross midnight UTC.
+/// </remarks>
+public sealed class Night
 {
+    #region Static
+    /// <summary>Returns the local date, in the site's time zone, of the moment the night starts.</summary>
+    public static DateOnly DateOf(Site site, DateTimeOffset start)
+    {
+        TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById(site.TimeZoneId);
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(start, timeZone).DateTime);
+    }
+    #endregion
+
+    #region Instance
     private readonly List<InstrumentInstallation> installations = [];
 
     public int Id { get; private set; }
-    public int SiteId { get; private set; } = siteId;
-    public DateOnly Date { get; private set; } = date;
-    public DateTimeOffset Start { get; private set; } = Guard.UtcMinute(start, nameof(start));
-    public DateTimeOffset End { get; private set; } = Guard.IntervalEnd(start, end);
+    public int SiteId { get; private set; }
+    public DateOnly Date { get; private set; }
+    public DateTimeOffset Start { get; private set; }
+    public DateTimeOffset End { get; private set; }
     public TimeInterval Interval
     {
         get => new(Start, End);
@@ -21,6 +34,18 @@ public sealed class Night(int siteId, DateOnly date, DateTimeOffset start, DateT
     public IReadOnlyList<InstrumentInstallation> Installations
     {
         get => this.installations;
+    }
+
+    /// <remarks>For EF Core: the public constructor needs the site to derive the date, which is not a column.</remarks>
+    private Night()
+    {
+    }
+    public Night(Site site, DateTimeOffset start, DateTimeOffset end)
+    {
+        SiteId = site.Id;
+        Start = Guard.UtcMinute(start, nameof(start));
+        End = Guard.IntervalEnd(start, end);
+        Date = DateOf(site, Start);
     }
 
     public void Install(Instrument instrument, Telescope telescope)
@@ -51,4 +76,5 @@ public sealed class Night(int siteId, DateOnly date, DateTimeOffset start, DateT
     {
         return this.installations.Count(i => i.TelescopeId == telescopeId);
     }
+    #endregion
 }

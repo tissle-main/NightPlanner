@@ -1,3 +1,4 @@
+using System.Globalization;
 using NightPlanner.Domain.Common;
 using NightPlanner.Domain.Programs;
 
@@ -103,6 +104,10 @@ public sealed class ObservationBlock(
         HashSet<int> predecessorIds = [];
         foreach(Dependency dependency in replacement)
         {
+            if(IsSelf(dependency))
+            {
+                throw new DomainException(ErrorCodes.DependencySelf, $"Observation block {Id} cannot depend on itself.");
+            }
             if(!predecessorIds.Add(dependency.PredecessorId))
             {
                 throw new DomainException(ErrorCodes.DependencyDuplicate, $"Predecessor {dependency.PredecessorId} is listed more than once.");
@@ -110,6 +115,11 @@ public sealed class ObservationBlock(
         }
         this.dependencies.Clear();
         this.dependencies.AddRange(replacement);
+
+        bool IsSelf(Dependency dependency)
+        {
+            return Id != 0 && dependency.PredecessorId == Id;
+        }
     }
     public void Schedule(ScienceProgram program)
     {
@@ -142,6 +152,10 @@ public sealed class ObservationBlock(
         RequireStatus("complete", ObservationBlockStatus.InProgress);
         RequireProgram(program);
         Guard.UtcMinute(completedAt, nameof(completedAt));
+        if(completedAt < StartedAt)
+        {
+            throw new DomainException(ErrorCodes.ObCompletedBeforeStart, string.Create(CultureInfo.InvariantCulture, $"Observation block {Id} cannot complete before it started at {StartedAt:O}."));
+        }
         program.Consume(DurationMinutes);
         CompletedAt = completedAt;
         Status = ObservationBlockStatus.Completed;

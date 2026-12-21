@@ -607,6 +607,8 @@ namespace NightPlanner.Api.Persistence.Migrations
                             b1.ToTable("dependencies", null, t =>
                                 {
                                     t.HasCheckConstraint("ck_dependencies_lag", "lag_minutes >= 0");
+
+                                    t.HasCheckConstraint("ck_dependencies_not_self", "predecessor_id <> observation_block_id");
                                 });
 
                             b1.WithOwner()

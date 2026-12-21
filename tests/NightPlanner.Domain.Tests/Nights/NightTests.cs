@@ -12,9 +12,13 @@ public sealed class NightTests
 
     private static readonly DateTimeOffset Dusk = new(2026, 3, 14, 23, 30, 0, TimeSpan.Zero);
 
+    private static Site CreateSite(string timeZoneId)
+    {
+        return EntityId.Assign(new Site("Cerro Tololo", timeZoneId), SiteId);
+    }
     private static Night CreateNight()
     {
-        return new Night(SiteId, new DateOnly(2026, 3, 14), Dusk, Dusk.AddHours(9));
+        return new Night(CreateSite("America/Santiago"), Dusk, Dusk.AddHours(9));
     }
     private static Telescope CreateTelescope(int id, int siteId = SiteId, int ports = 1)
     {
@@ -42,6 +46,32 @@ public sealed class NightTests
         //Assert
         await Assert.That(night.Interval.DurationMinutes).IsEqualTo(9 * 60);
         await Assert.That(night.End.Date).IsEqualTo(new DateTime(2026, 3, 15));
+    }
+
+    [Test]
+    public async Task Constructor_SetsDateToLocalDateOfStart()
+    {
+        //Act
+        Night night = CreateNight();
+
+        //Assert
+        await Assert.That(night.Date).IsEqualTo(new DateOnly(2026, 3, 14));
+    }
+
+    /// <remarks>18:30 in Hawaii on 14 March is 04:30 UTC on 15 March.</remarks>
+    [Test]
+    public async Task Constructor_SetsLocalDate_WhenNightStartsAfterMidnightUtc()
+    {
+        //Arrange
+        Site site = CreateSite("Pacific/Honolulu");
+        DateTimeOffset start = new(2026, 3, 15, 4, 30, 0, TimeSpan.Zero);
+
+        //Act
+        Night night = new(site, start, start.AddHours(11));
+
+        //Assert
+        await Assert.That(night.Date).IsEqualTo(new DateOnly(2026, 3, 14));
+        await Assert.That(night.SiteId).IsEqualTo(SiteId);
     }
 
     [Test]

@@ -34,6 +34,7 @@ internal sealed class ObservationBlockConfiguration : IEntityTypeConfiguration<O
             dependency.ToTable("dependencies", static table =>
             {
                 table.HasCheckConstraint("ck_dependencies_lag", "lag_minutes >= 0");
+                table.HasCheckConstraint("ck_dependencies_not_self", "predecessor_id <> observation_block_id");
             });
             dependency.WithOwner().HasForeignKey("ObservationBlockId");
             dependency.HasKey("ObservationBlockId", nameof(Dependency.PredecessorId));
