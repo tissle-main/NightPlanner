@@ -29,7 +29,8 @@ internal static class ObservationBlockFactory
         );
     }
 
-    //Drives a new block through the lifecycle the way the system does; program quota follows the transitions.
+    /// <summary>Creates a block and drives it through the lifecycle to the given status.</summary>
+    /// <remarks>Uses the real transitions, so the program quota matches the status.</remarks>
     public static ObservationBlock CreateInStatus(ObservationBlockStatus status, ScienceProgram program)
     {
         ObservationBlock block = Create();

@@ -2,7 +2,7 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Domain.ObservationBlocks;
 
-//The dependent block may start no earlier than LagMinutes after the predecessor ends.
+/// <summary>Requires the dependent block to start no earlier than LagMinutes after the predecessor ends.</summary>
 public sealed class Dependency(int predecessorId, int lagMinutes)
 {
     public int PredecessorId { get; private set; } = predecessorId;

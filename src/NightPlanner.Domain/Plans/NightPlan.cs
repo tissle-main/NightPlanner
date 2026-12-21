@@ -2,7 +2,8 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Domain.Plans;
 
-//Feasibility rules I1–I14 live in NightPlanner.Planning; the plan itself guards only its own state.
+/// <summary>Assignment of observation blocks to the telescopes of a site for one night.</summary>
+/// <remarks>Feasibility rules I1–I14 live in NightPlanner.Planning; the plan guards only its own state.</remarks>
 public sealed class NightPlan(int nightId, DateTimeOffset createdAt)
 {
     private readonly List<Assignment> assignments = [];

@@ -3,7 +3,8 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Domain.Nights;
 
-//A night is identified by its site and the UTC date it starts on; it may cross midnight UTC.
+/// <summary>Observing night of a site and the instruments installed on its telescopes for that night.</summary>
+/// <remarks>Identified by the site and the UTC date the night starts on; the night may cross midnight UTC.</remarks>
 public sealed class Night(int siteId, DateOnly date, DateTimeOffset start, DateTimeOffset end)
 {
     private readonly List<InstrumentInstallation> installations = [];

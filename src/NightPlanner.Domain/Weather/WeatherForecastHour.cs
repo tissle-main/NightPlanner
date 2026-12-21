@@ -47,7 +47,7 @@ public sealed class WeatherForecastHour(
         get => Humidity > ClosingHumidity || WindSpeed > ClosingWindSpeed;
     }
 
-    //A newer forecast for the same hour replaces the previous one.
+    /// <summary>Takes the values of a newer forecast for the same site and hour.</summary>
     public void Replace(WeatherForecastHour newer)
     {
         if(!IsSameHour(newer))

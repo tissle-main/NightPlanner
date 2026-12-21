@@ -1,6 +1,7 @@
 namespace NightPlanner.Domain.Common;
 
-//Half-open [Start, End): intervals that only touch do not overlap.
+/// <summary>Half-open UTC interval [Start, End) with minute precision.</summary>
+/// <remarks>Intervals that only touch do not overlap: 22:00–23:00 and 23:00–23:30 are disjoint.</remarks>
 public sealed record TimeInterval
 {
     public DateTimeOffset Start { get; }

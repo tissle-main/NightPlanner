@@ -5,7 +5,7 @@ using NightPlanner.Domain.Tests.Fakes;
 
 namespace NightPlanner.Domain.Tests.ObservationBlocks;
 
-//Spec section 2.1: every transition not listed there must be rejected by the domain model.
+/// <remarks>Spec section 2.1: every transition not listed there must be rejected by the domain model.</remarks>
 public sealed class ObservationBlockLifecycleTests
 {
     #region Static

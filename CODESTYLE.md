@@ -318,7 +318,21 @@
 ## 5. Коментарі (CMT)
 
 - **CMT-1.** Коментар пишемо лише для неочевидного: чому зроблено саме так, обхід обмеження, прихована залежність. Що робить код, видно з назв. Це стосується й конфігурації (`.csproj`, Dockerfile, compose, nginx).
-- **CMT-2.** XML-документацію (`/// <summary>`) та описи не додаємо, доки про це не попросять явно.
+- **CMT-2.** Коментар до типу чи члена типу пишемо XML-документацією, а не `//`. Якщо елемент можна описати (що це чи що робить), пишемо `<summary>`, а пояснення «чому» — у `<remarks>`. Якщо описувати нічого, крім неочевидного рішення, достатньо `<remarks>`. `//` лишається для коментарів усередині тіл і в конфігураційних файлах. Документацію всім членам підряд не додаємо: діє CMT-1. [рев'ю]
+
+  ```csharp
+  //так
+  /// <summary>Half-open UTC interval [Start, End) with minute precision.</summary>
+  /// <remarks>Intervals that only touch do not overlap.</remarks>
+  public sealed record TimeInterval
+
+  /// <remarks>Named ScienceProgram so it does not clash with the host's top-level Program class.</remarks>
+  public sealed class ScienceProgram(…)
+
+  //не так
+  //Half-open [Start, End): intervals that only touch do not overlap.
+  public sealed record TimeInterval
+  ```
 - **CMT-3.** Після `//` пробілу немає: `//Liveness: …`, `return 0; //exit code`. Після `///` пробіл є: `/// <summary>…</summary>`.
 
 ## 6. Змінні й створення об'єктів (VAR)

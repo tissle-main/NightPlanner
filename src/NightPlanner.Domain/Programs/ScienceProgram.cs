@@ -3,7 +3,8 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Domain.Programs;
 
-//Named ScienceProgram so it does not clash with the API's top-level Program class.
+/// <summary>Science program with a semester quota of telescope minutes.</summary>
+/// <remarks>Named ScienceProgram so it does not clash with the API's top-level Program class.</remarks>
 public sealed class ScienceProgram(string name, ProgramCategory category, string principalInvestigatorId, int allocatedMinutes)
 {
     #region Static

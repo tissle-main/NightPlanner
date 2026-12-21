@@ -2,7 +2,8 @@ namespace NightPlanner.Domain.Common;
 
 public static class Capabilities
 {
-    //Sorted and distinct, so equal sets are stored identically and comparisons stay deterministic.
+    /// <summary>Trims capabilities and returns them as a sorted set without duplicates.</summary>
+    /// <remarks>Sorting makes equal sets stored identically and keeps comparisons deterministic.</remarks>
     internal static string[] Normalize(IEnumerable<string> capabilities, string code)
     {
         SortedSet<string> normalized = new(StringComparer.Ordinal);
