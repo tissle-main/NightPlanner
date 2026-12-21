@@ -28,7 +28,36 @@ public sealed class SiteTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("site_name_required");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.SiteNameInvalid);
+    }
+
+    [Test]
+    public async Task Constructor_Throws_WhenNameIsLongerThanColumn()
+    {
+        //Arrange
+        string name = new('x', Limits.NameMaxLength + 1);
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            _ = new Site(name, "UTC");
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.SiteNameInvalid);
+    }
+
+    [Test]
+    public async Task Constructor_AcceptsNameOfMaximumLength()
+    {
+        //Arrange
+        string name = new('x', Limits.NameMaxLength);
+
+        //Act
+        Site site = new(name, "UTC");
+
+        //Assert
+        await Assert.That(site.Name.Length).IsEqualTo(Limits.NameMaxLength);
     }
 
     [Test]
@@ -41,6 +70,6 @@ public sealed class SiteTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("site_time_zone_unknown");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.SiteTimeZoneUnknown);
     }
 }

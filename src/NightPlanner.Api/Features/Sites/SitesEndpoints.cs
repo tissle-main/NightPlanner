@@ -6,6 +6,8 @@ namespace NightPlanner.Api.Features.Sites;
 
 internal static class SitesEndpoints
 {
+    public const string SiteNotFoundCode = "site_not_found";
+
     private static async Task<Ok<List<SiteResponse>>> GetSitesAsync(AppDbContext db, CancellationToken cancellationToken)
     {
         IQueryable<SiteResponse> query = db.Sites.AsNoTracking().OrderBy(static s => s.Name).ThenBy(static s => s.Id).Select(
@@ -24,7 +26,7 @@ internal static class SitesEndpoints
         {
             Dictionary<string, object?> extensions = new()
             {
-                ["code"] = "site_not_found",
+                ["code"] = SiteNotFoundCode,
             };
             return TypedResults.Problem(
                 detail: $"Site {id} was not found.",

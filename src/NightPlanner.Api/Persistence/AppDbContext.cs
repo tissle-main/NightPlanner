@@ -1,5 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using NightPlanner.Domain.Nights;
+using NightPlanner.Domain.ObservationBlocks;
+using NightPlanner.Domain.Plans;
+using NightPlanner.Domain.Programs;
 using NightPlanner.Domain.Sites;
+using NightPlanner.Domain.Targets;
+using NightPlanner.Domain.Weather;
 
 namespace NightPlanner.Api.Persistence;
 
@@ -9,6 +15,42 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     public DbSet<Site> Sites
     {
         get => base.Set<Site>();
+    }
+    public DbSet<Telescope> Telescopes
+    {
+        get => base.Set<Telescope>();
+    }
+    public DbSet<Instrument> Instruments
+    {
+        get => base.Set<Instrument>();
+    }
+    public DbSet<Night> Nights
+    {
+        get => base.Set<Night>();
+    }
+    public DbSet<Target> Targets
+    {
+        get => base.Set<Target>();
+    }
+    public DbSet<VisibilityWindow> VisibilityWindows
+    {
+        get => base.Set<VisibilityWindow>();
+    }
+    public DbSet<ScienceProgram> Programs
+    {
+        get => base.Set<ScienceProgram>();
+    }
+    public DbSet<ObservationBlock> ObservationBlocks
+    {
+        get => base.Set<ObservationBlock>();
+    }
+    public DbSet<WeatherForecastHour> WeatherForecastHours
+    {
+        get => base.Set<WeatherForecastHour>();
+    }
+    public DbSet<NightPlan> NightPlans
+    {
+        get => base.Set<NightPlan>();
     }
     #endregion
 
