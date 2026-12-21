@@ -7,7 +7,4 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\NightPlanner.Api\NightPlanner.Api.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <Compile Include="..\Shared\KnownCapabilities.cs" Link="Shared\KnownCapabilities.cs" />
-  </ItemGroup>
 </Project>

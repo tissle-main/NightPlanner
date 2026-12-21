@@ -1,6 +1,5 @@
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Programs;
-using NightPlanner.Tests.Shared;
 
 namespace NightPlanner.Domain.Tests.ObservationBlocks;
 
@@ -21,7 +20,7 @@ internal static class ObservationBlockFactory
             programId: 0,
             targetId: 1,
             durationMinutes: DurationMinutes,
-            requiredCapabilities: [KnownCapabilities.Spectroscopy, KnownCapabilities.Slit1Arcsec],
+            requiredCapabilities: ["spectroscopy", "slit:1.0"],
             maxCloudCover: 30m,
             maxSeeing: 1.2m,
             earliestStart: null,

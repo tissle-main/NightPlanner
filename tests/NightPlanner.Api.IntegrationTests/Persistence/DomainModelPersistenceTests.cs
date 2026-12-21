@@ -13,7 +13,6 @@ using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Targets;
 using NightPlanner.Domain.Weather;
 using Npgsql;
-using NightPlanner.Tests.Shared;
 
 namespace NightPlanner.Api.IntegrationTests.Persistence;
 
@@ -61,7 +60,7 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
         db.AddRange(telescope, target, program);
         await db.SaveChangesAsync(cancellationToken);
 
-        Instrument instrument = new(site.Id, UniqueName("SPEC"), [KnownCapabilities.Spectroscopy, KnownCapabilities.Slit1Arcsec]);
+        Instrument instrument = new(site.Id, UniqueName("SPEC"), ["spectroscopy", "slit:1.0"]);
         instrument.AllowOn(telescope);
         db.Instruments.Add(instrument);
         await db.SaveChangesAsync(cancellationToken);
@@ -75,7 +74,7 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
             programId: program.Id,
             targetId: target.Id,
             durationMinutes: 60,
-            requiredCapabilities: [KnownCapabilities.Spectroscopy],
+            requiredCapabilities: ["spectroscopy"],
             maxCloudCover: 30m,
             maxSeeing: 1.2m,
             earliestStart: null,
@@ -104,7 +103,7 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
                 programId: seeded.ProgramId,
                 targetId: seeded.TargetId,
                 durationMinutes: 30,
-                requiredCapabilities: [KnownCapabilities.Spectroscopy, KnownCapabilities.Slit1Arcsec],
+                requiredCapabilities: ["spectroscopy", "slit:1.0"],
                 maxCloudCover: 50m,
                 maxSeeing: 1.5m,
                 earliestStart: Dusk.AddHours(1),
@@ -139,7 +138,7 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
         await Assert.That(storedAssignment.Interval).IsEqualTo(new TimeInterval(Dusk.AddHours(1), Dusk.AddHours(1).AddMinutes(30)));
         await Assert.That(storedBlock.Status).IsEqualTo(ObservationBlockStatus.Scheduled);
         await Assert.That(storedBlock.IsTimeCritical).IsTrue();
-        await Assert.That(string.Join(',', storedBlock.RequiredCapabilities)).IsEqualTo($"{KnownCapabilities.Slit1Arcsec},{KnownCapabilities.Spectroscopy}");
+        await Assert.That(string.Join(',', storedBlock.RequiredCapabilities)).IsEqualTo("slit:1.0,spectroscopy");
         await Assert.That(storedBlock.Dependencies.Single().PredecessorId).IsEqualTo(seeded.PredecessorId);
         await Assert.That(storedBlock.Dependencies.Single().LagMinutes).IsEqualTo(15);
         await Assert.That(storedProgram.ReservedMinutes).IsEqualTo(30);
