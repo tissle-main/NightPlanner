@@ -72,6 +72,14 @@ dotnet_diagnostic.IDE0008.severity = warning
 csharp_style_implicit_object_creation_when_type_is_apparent = true:warning
 dotnet_diagnostic.IDE0090.severity = warning
 
+#VAR-3: arrays and initializers only; IDE0305 would turn .ToList() into [.. ], which reads worse
+dotnet_style_prefer_collection_expression = when_types_exactly_match:warning
+dotnet_diagnostic.IDE0028.severity = warning
+dotnet_diagnostic.IDE0300.severity = warning
+dotnet_diagnostic.IDE0301.severity = warning
+dotnet_diagnostic.IDE0303.severity = warning
+dotnet_diagnostic.IDE0305.severity = none
+
 #MEM-1
 csharp_style_expression_bodied_methods = false:warning
 csharp_style_expression_bodied_constructors = false:warning
@@ -88,6 +96,9 @@ csharp_style_expression_bodied_properties = false:warning
 csharp_style_expression_bodied_indexers = false:warning
 dotnet_diagnostic.IDE0025.severity = warning
 dotnet_diagnostic.IDE0026.severity = warning
+
+#TYP-1: internal types only; public types are sealed on review
+dotnet_diagnostic.CA1852.severity = warning
 
 #TYP-3
 dotnet_style_require_accessibility_modifiers = always:warning
