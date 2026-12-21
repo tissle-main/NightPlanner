@@ -5,6 +5,7 @@ public static class ErrorCodes
 {
     public const string DependencyDuplicate = "dependency_duplicate";
     public const string DependencyLagInvalid = "dependency_lag_invalid";
+    public const string DependencySelf = "dependency_self";
     public const string ForecastCloudCoverInvalid = "forecast_cloud_cover_invalid";
     public const string ForecastHourMismatch = "forecast_hour_mismatch";
     public const string ForecastHourNotAligned = "forecast_hour_not_aligned";
@@ -19,6 +20,7 @@ public static class ErrorCodes
     public const string InstrumentOtherSite = "instrument_other_site";
     public const string IntervalEmpty = "interval_empty";
     public const string ObCapabilityInvalid = "ob_capability_invalid";
+    public const string ObCompletedBeforeStart = "ob_completed_before_start";
     public const string ObDurationInvalid = "ob_duration_invalid";
     public const string ObInvalidTransition = "ob_invalid_transition";
     public const string ObMaxCloudCoverInvalid = "ob_max_cloud_cover_invalid";

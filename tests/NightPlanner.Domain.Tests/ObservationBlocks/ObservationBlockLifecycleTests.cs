@@ -158,6 +158,25 @@ public sealed class ObservationBlockLifecycleTests
     }
 
     [Test]
+    public async Task Complete_Throws_WhenCompletedBeforeStart()
+    {
+        //Arrange
+        ScienceProgram program = ObservationBlockFactory.CreateProgram();
+        ObservationBlock block = ObservationBlockFactory.CreateInStatus(ObservationBlockStatus.InProgress, program);
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            block.Complete(program, ObservationBlockFactory.NightTime.AddMinutes(-1));
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObCompletedBeforeStart);
+        await Assert.That(block.Status).IsEqualTo(ObservationBlockStatus.InProgress);
+        await Assert.That(program.UsedMinutes).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task Fail_ReturnsBlockToPendingWithoutChargingQuota()
     {
         //Arrange

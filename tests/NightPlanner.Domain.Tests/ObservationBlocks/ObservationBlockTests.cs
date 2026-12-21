@@ -1,5 +1,6 @@
 using NightPlanner.Domain.Common;
 using NightPlanner.Domain.ObservationBlocks;
+using NightPlanner.Domain.Tests.Fakes;
 
 namespace NightPlanner.Domain.Tests.ObservationBlocks;
 
@@ -181,6 +182,23 @@ public sealed class ObservationBlockTests
 
         //Assert
         await Assert.That(exception.Code).IsEqualTo(ErrorCodes.DependencyDuplicate);
+        await Assert.That(block.Dependencies).IsEmpty();
+    }
+
+    [Test]
+    public async Task ReplaceDependencies_Throws_WhenBlockDependsOnItself()
+    {
+        //Arrange
+        ObservationBlock block = EntityId.Assign(Create(), 8);
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            block.ReplaceDependencies([new Dependency(predecessorId: 7, lagMinutes: 0), new Dependency(predecessorId: 8, lagMinutes: 0)]);
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.DependencySelf);
         await Assert.That(block.Dependencies).IsEmpty();
     }
 
