@@ -2,6 +2,8 @@
 
 Стиль коду для C#, ASP.NET Core, Blazor і тестів. Документ не залежить від конкретного проєкту: правила, специфічні для проєкту (архітектура, бібліотеки, структура папок), описуються окремо, наприклад у `CLAUDE.md` або `README.md`.
 
+Цю незалежність зберігаємо, коли документ змінюється. Сюди не потрапляють назви проєкту, його типів і констант, команди з назвою рішення, назви агентів чи скриптів, перелік бібліотек проєкту. Приклади пишемо на нейтральному домені (замовлення, клієнти, товари). Якщо правило має проєктну частину, загальне правило лишається тут, а проєктні подробиці записуємо в документації проєкту з посиланням на ідентифікатор правила.
+
 ## Як читати
 
 - Кожне правило має ідентифікатор (`FMT-1`, `LAM-3`…), на який можна посилатися в рев'ю.
@@ -592,14 +594,14 @@
       public string Code { get; } = code;
   }
 
-  public sealed class Site(string name)
+  public sealed class Customer(string name)
   {
       #region Static
       private static string RequireName(string name)
       {
           if(string.IsNullOrWhiteSpace(name))
           {
-              throw new DomainException("site_name_required", "Site name is required.");
+              throw new DomainException("customer_name_required", "Customer name is required.");
           }
           return name.Trim();
       }
