@@ -72,14 +72,166 @@ DataGen ──► Domain, Planning
 
 | Агрегат | Інваріанти |
 |---|---|
-| `ObservationBlock` | Лише допустимі переходи життєвого циклу; лічильник збоїв; `Abandoned` після третього збою; причина повернення в `Pending` |
-| `Program` | `Used + Reserved ≤ Allocated`; зміни лише через `Reserve`, `Release`, `Consume` |
-| `NightPlan` | `Draft → Published → Closed`; незмінні версії зі списком змін |
-| `CadenceSeries` | Інтервали екземплярів; `Missed`, `Failed` після більше ніж ⌊K/3⌋ пропусків, каскад на решту екземплярів |
+| `ObservationBlock` (+ `Dependency`) | Валідні параметри (тривалість 5–480 хв, погодні обмеження, вікно старту); лише допустимі переходи життєвого циклу розділу 2.1; лічильник збоїв і `Abandoned` після третього; причина повернення в `Pending`; залежності змінюються лише в `Pending`, без повторів |
+| `ScienceProgram` | `Used + Reserved ≤ Allocated`; зміни лише через `Reserve`, `Release`, `Consume` |
+| `Night` (+ `InstrumentInstallation`) | Інструмент установлено лише на сумісний телескоп свого майданчика, не більше ніж на один телескоп за ніч, у межах `Ports` |
+| `Instrument` (+ `InstrumentCompatibility`) | Нормалізована множина можливостей; сумісність лише з телескопами свого майданчика |
+| `NightPlan` (+ `Assignment`) | `Draft → Published → Closed`; OB має не більше одного призначення в плані; закритий план не змінюється. Версії — з M10 |
+| `CadenceSeries` (з M12) | Інтервали екземплярів; `Missed`, `Failed` після більше ніж ⌊K/3⌋ пропусків, каскад на решту екземплярів |
+
+Довідники `Site`, `Telescope`, `Target`, `VisibilityWindow` і `WeatherForecastHour` перевіряють лише власні значення.
+
+Переходи OB, що змінюють квоту, приймають агрегат програми параметром (`block.Schedule(program)`, `block.Complete(program, at)`): OB не може стати `Scheduled` без резерву, а `Completed` — без списання. Тому квота й стан OB не розходяться, хоч би який сценарій виконував перехід.
+
+Агрегати посилаються один на одного лише через ідентифікатори, без навігаційних властивостей: так знімок для планувальника завантажується простими запитами, а EF не підтягує чужі агрегати.
 
 Публікація, ToO, каскадне відкликання й перепланування змінюють кілька агрегатів в одній транзакції. Це свідомий відступ від правила «один агрегат на транзакцію»: специфікація вимагає атомарності цих операцій, а всі агрегати живуть в одній БД.
 
-### 3.4. Транзакції й конкурентність (план)
+### 3.4. Модель даних
+
+Схема після міграції `DomainModel`. Імена — як у БД (snake_case). Частини агрегатів (`dependencies`, `instrument_installations`, `instrument_compatibilities`, `assignments`) зберігаються в окремих таблицях і видаляються разом із власником.
+
+```mermaid
+erDiagram
+    sites ||--o{ telescopes : has
+    sites ||--o{ instruments : owns
+    sites ||--o{ nights : has
+    sites ||--o{ weather_forecast_hours : "forecast for"
+    instruments ||--o{ instrument_compatibilities : "fits on"
+    telescopes ||--o{ instrument_compatibilities : accepts
+    nights ||--o{ instrument_installations : configures
+    telescopes ||--o{ instrument_installations : carries
+    instruments ||--o{ instrument_installations : "installed as"
+    targets ||--o{ visibility_windows : "visible in"
+    nights ||--o{ visibility_windows : contains
+    programs ||--o{ observation_blocks : submits
+    targets ||--o{ observation_blocks : observes
+    observation_blocks ||--o{ dependencies : "depends on"
+    observation_blocks ||--o{ dependencies : "precedes"
+    nights ||--o{ night_plans : "planned by"
+    night_plans ||--o{ assignments : contains
+    observation_blocks ||--o{ assignments : "assigned in"
+    telescopes ||--o{ assignments : "runs on"
+    instruments ||--o{ assignments : uses
+
+    sites {
+        int id PK
+        varchar name UK
+        varchar time_zone_id
+    }
+    telescopes {
+        int id PK
+        int site_id FK
+        varchar name "unique per site"
+        int change_over_minutes
+        float slew_rate_deg_per_min
+        int settle_minutes
+        int ports "1..3"
+    }
+    instruments {
+        int id PK
+        int site_id FK
+        varchar name UK
+        text[] capabilities
+    }
+    instrument_compatibilities {
+        int instrument_id PK,FK
+        int telescope_id PK,FK
+    }
+    nights {
+        int id PK
+        int site_id FK "unique with date"
+        date date
+        timestamptz start
+        timestamptz end "end > start"
+    }
+    instrument_installations {
+        int night_id PK,FK
+        int instrument_id PK,FK "one telescope per night (I11)"
+        int telescope_id FK
+    }
+    targets {
+        int id PK
+        varchar name UK
+        float right_ascension_deg "0..360"
+        float declination_deg "-90..90"
+    }
+    visibility_windows {
+        bigint id PK
+        int target_id FK
+        int night_id FK
+        timestamptz start
+        timestamptz end
+    }
+    programs {
+        int id PK
+        varchar name UK
+        varchar category "A, B, C"
+        varchar principal_investigator_id
+        int allocated_minutes
+        int used_minutes
+        int reserved_minutes "used + reserved <= allocated"
+    }
+    observation_blocks {
+        int id PK
+        int program_id FK
+        int target_id FK
+        int duration_minutes "5..480"
+        text[] required_capabilities
+        numeric max_cloud_cover
+        numeric max_seeing
+        timestamptz earliest_start "time-critical window"
+        timestamptz latest_start
+        timestamptz submitted_at
+        varchar status
+        int failed_attempts "0..3"
+        varchar last_return_reason
+        timestamptz started_at
+        timestamptz completed_at
+    }
+    dependencies {
+        int observation_block_id PK,FK
+        int predecessor_id PK,FK
+        int lag_minutes
+    }
+    weather_forecast_hours {
+        bigint id PK
+        int site_id FK "unique with start"
+        timestamptz start "whole UTC hour"
+        numeric cloud_cover
+        numeric seeing
+        numeric humidity
+        numeric wind_speed
+    }
+    night_plans {
+        uuid id PK
+        int night_id FK "one Published per night"
+        varchar status "Draft, Published, Closed"
+        timestamptz created_at
+        timestamptz published_at
+        timestamptz closed_at
+    }
+    assignments {
+        int id PK
+        uuid plan_id FK "unique with observation_block_id"
+        int observation_block_id FK
+        int telescope_id FK
+        int instrument_id FK
+        timestamptz start
+        timestamptz end
+    }
+```
+
+Цілісність на рівні БД (вимога розділу 5 специфікації), навіть якщо доменну модель обійти:
+
+- зовнішні ключі між усіма таблицями; видалення каскадне лише для частин агрегату;
+- частковий унікальний індекс `ux_night_plans_published_night` (`night_id` WHERE `status = 'Published'`): не більше одного опублікованого плану на пару (майданчик, ніч), бо ніч належить одному майданчику;
+- первинний ключ `instrument_installations (night_id, instrument_id)`: інструмент за ніч стоїть не більше ніж на одному телескопі (I11);
+- check-обмеження: `end > start` для інтервалів, `used + reserved <= allocated` для квот, діапазони тривалості, хмарності, координат, портів.
+
+Відкладено до вимог, у яких поняття з'являються: ToO (M5), черга фонових задач (M6), версії плану й аудит (M10), серії й сповіщення (M12), вікна обслуговування й дані про Місяць (M15), користувачі (день 2). Токен конкурентності `xmin` додається разом із публікацією (M3).
+
+### 3.5. Транзакції й конкурентність (план)
 
 - Унікальний частковий індекс `(site_id, night) WHERE status = 'Published'` гарантує одну успішну публікацію з кількох одночасних.
 - Оптимістичне блокування через системний стовпець PostgreSQL `xmin` на `Program` і `NightPlan`. Квоти додатково захищені check-обмеженням `used + reserved <= allocated`.
@@ -87,7 +239,7 @@ DataGen ──► Domain, Planning
 - Публікація і ToO підтримують `Idempotency-Key`: ключ і відповідь зберігаються в тій самій транзакції, що й зміна.
 - Рівень ізоляції — Read Committed разом з оптимістичним блокуванням. Детальне обґрунтування — після реалізації M3.
 
-### 3.5. Фонові задачі (план)
+### 3.6. Фонові задачі (план)
 
 Один механізм для погоди (M6), прогнозу (M12) та імпорту (M14): таблиця задач (тип, ключ розділу, порядковий номер, стан, прогрес, payload, результат, ключ ідемпотентності, час оренди) і `BackgroundService`, що вибирає задачі через `FOR UPDATE SKIP LOCKED`.
 
@@ -97,7 +249,7 @@ DataGen ──► Domain, Planning
 - Скасування — через прапорець у таблиці, який воркер перевіряє і перетворює на `CancellationToken`.
 - Механізм коректно працює з кількома екземплярами API (B5).
 
-### 3.6. Читання
+### 3.7. Читання
 
 Звіти (M9), пошук вільного часу (M8) і списки читають проєкції в обхід доменної моделі. Окремої read-бази немає.
 
