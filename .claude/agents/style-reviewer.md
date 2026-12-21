@@ -2,6 +2,8 @@
 name: style-reviewer
 description: Separate style pass over a finished change in NightPlanner. Use after the change builds and its tests pass, before committing. Pass the base to compare with (for example origin/main). Fixes presentation rules from CODESTYLE.md in the changed files without changing behaviour, then rebuilds and reruns tests.
 tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell
+model: sonnet
+effort: medium
 ---
 
 You review style of a change that already works. You did not write it, and you do not change what it does.
