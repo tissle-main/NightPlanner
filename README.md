@@ -13,6 +13,7 @@ docker compose up -d --build
 | Що | Адреса |
 |---|---|
 | Frontend | http://localhost:8081 |
+| API, документація (Swagger UI) | http://localhost:8080/swagger |
 | API, документація (Scalar) | http://localhost:8080/scalar |
 | OpenAPI | http://localhost:8080/openapi/v1.json |
 | Health checks | http://localhost:8080/health/live, http://localhost:8080/health/ready |

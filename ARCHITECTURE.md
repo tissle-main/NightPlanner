@@ -109,7 +109,7 @@ DataGen ──► Domain, Planning
 |---|---|---|
 | Платформа | .NET 10 | LTS, рекомендована специфікацією |
 | HTTP | Minimal APIs | Кожен зріз реєструє свій endpoint; контролери не потрібні |
-| OpenAPI | Microsoft.AspNetCore.OpenApi + Scalar.AspNetCore | Генерація документа вбудована в платформу; Scalar — UI для нього |
+| OpenAPI | Microsoft.AspNetCore.OpenApi + Scalar.AspNetCore + Swashbuckle.AspNetCore.SwaggerUI | Генерація документа вбудована в платформу; Scalar і Swagger UI — два інтерфейси до того самого документа. Від Swashbuckle беремо лише UI, щоб не мати двох генераторів |
 | ORM | EF Core 10 + Npgsql.EntityFrameworkCore.PostgreSQL | PostgreSQL дає `xmin`, часткові індекси, check-обмеження, `SKIP LOCKED` |
 | Масовий запис | Npgsql binary COPY | Найшвидший спосіб записати 1 000 000 записів (M14) без сторонніх bulk-бібліотек |
 | JSON | System.Text.Json | `DeserializeAsyncEnumerable` і читання NDJSON по рядку тримають пам'ять сталою |

@@ -8,7 +8,7 @@
 
 Обґрунтування кожного вибору й відкинуті альтернативи — в [ARCHITECTURE.md](ARCHITECTURE.md).
 
-- **Backend:** .NET 10, ASP.NET Core Minimal APIs, Microsoft.AspNetCore.OpenApi + Scalar.AspNetCore.
+- **Backend:** .NET 10, ASP.NET Core Minimal APIs, Microsoft.AspNetCore.OpenApi; UI до документа — Scalar.AspNetCore і Swashbuckle.AspNetCore.SwaggerUI (лише UI, без генератора Swashbuckle).
 - **Дані:** PostgreSQL 17, EF Core 10 + Npgsql. Масовий запис — Npgsql binary COPY. EF Core InMemory і SQLite не використовуємо ніде.
 - **JSON:** System.Text.Json, великі файли — потоком (`DeserializeAsyncEnumerable`, NDJSON по рядку).
 - **Валідація запитів:** FluentValidation. Доменні інваріанти — у домені, а не у валідаторах.
@@ -63,7 +63,7 @@ dotnet test --solution NightPlanner.slnx                        # integration-т
 dotnet format style NightPlanner.slnx --verify-no-changes
 dotnet format analyzers NightPlanner.slnx --verify-no-changes
 dotnet ef migrations add <Name> --project src/NightPlanner.Api --output-dir Persistence/Migrations
-docker compose up -d --build                                    # web :8081, api :8080 (/scalar), postgres :5432
+docker compose up -d --build                                    # web :8081, api :8080 (/swagger, /scalar), postgres :5432
 ```
 
 - `dotnet sln add` у SDK 11 ламається на проєктах, що посилаються на Domain, тому `NightPlanner.slnx` редагуємо вручну.
