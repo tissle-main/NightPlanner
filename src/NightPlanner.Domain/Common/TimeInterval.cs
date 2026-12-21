@@ -1,13 +1,19 @@
 namespace NightPlanner.Domain.Common;
 
 //Half-open [Start, End): intervals that only touch do not overlap.
-public sealed record TimeInterval(DateTimeOffset Start, DateTimeOffset End)
+public sealed record TimeInterval
 {
-    public DateTimeOffset Start { get; } = Guard.UtcMinute(Start, nameof(Start));
-    public DateTimeOffset End { get; } = Guard.IntervalEnd(Start, End);
+    public DateTimeOffset Start { get; }
+    public DateTimeOffset End { get; }
     public int DurationMinutes
     {
         get => (int)(End - Start).TotalMinutes;
+    }
+
+    public TimeInterval(DateTimeOffset start, DateTimeOffset end)
+    {
+        Start = Guard.UtcMinute(start, nameof(start));
+        End = Guard.IntervalEnd(start, end);
     }
 
     public bool Overlaps(TimeInterval other)
