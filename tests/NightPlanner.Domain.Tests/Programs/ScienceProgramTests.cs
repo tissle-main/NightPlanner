@@ -45,6 +45,7 @@ public sealed class ScienceProgramTests
 
         //Assert
         await Assert.That(exception.Code).IsEqualTo(ErrorCodes.QuotaExceeded);
+        await Assert.That(exception.Kind).IsEqualTo(DomainErrorKind.Conflict);
         await Assert.That(program.ReservedMinutes).IsEqualTo(150);
     }
 

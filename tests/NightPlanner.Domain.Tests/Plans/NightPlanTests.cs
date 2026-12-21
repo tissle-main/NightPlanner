@@ -92,6 +92,7 @@ public sealed class NightPlanTests
 
         //Assert
         await Assert.That(exception.Code).IsEqualTo(ErrorCodes.PlanClosed);
+        await Assert.That(exception.Kind).IsEqualTo(DomainErrorKind.Conflict);
     }
 
     [Test]

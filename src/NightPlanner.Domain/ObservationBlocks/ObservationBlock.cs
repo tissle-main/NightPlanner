@@ -78,7 +78,7 @@ public sealed class ObservationBlock(
     {
         if(!allowed.Contains(Status))
         {
-            throw new DomainException(ErrorCodes.ObInvalidTransition, $"Cannot {action} observation block {Id} in status {Status}.");
+            throw new DomainException(ErrorCodes.ObInvalidTransition, $"Cannot {action} observation block {Id} in status {Status}.", DomainErrorKind.Conflict);
         }
     }
     private void RequireProgram(ScienceProgram program)

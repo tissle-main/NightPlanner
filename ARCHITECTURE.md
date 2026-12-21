@@ -253,6 +253,20 @@ erDiagram
 
 Звіти (M9), пошук вільного часу (M8) і списки читають проєкції в обхід доменної моделі. Окремої read-бази немає.
 
+### 3.8. Помилки
+
+Кожна помилка залишає API як ProblemDetails (RFC 9457) з `traceId`. Конвеєр налаштовує `Infrastructure/Errors/ErrorHandling`: `UseExceptionHandler` обробляє винятки, `UseStatusCodePages` — порожні відповіді з кодом помилки (немає маршруту, 401, 403).
+
+Домен кидає `DomainException` з кодом з `ErrorCodes` і видом порушення `DomainErrorKind`. HTTP домен не знає: вид перетворює на статус `DomainExceptionHandler`.
+
+| `DomainErrorKind` | Статус | Приклади |
+|---|---|---|
+| `Validation` (за замовчуванням) | 422 | `ob_duration_invalid`, `instrument_capability_invalid` |
+| `Conflict` | 409 | `quota_exceeded`, `ob_invalid_transition`, `plan_closed` |
+| `NotFound` | 404 | `plan_assignment_not_found` |
+
+`type` будується з коду (`quota_exceeded` → `https://errors.nightplanner.example/quota-exceeded`), `code` додається розширенням, `detail` — повідомлення винятку. Інші винятки дають 500 без `detail` і `code`, щоб назовні не потрапили внутрішні подробиці. Помилки, які визначає зріз, а не домен (`site_not_found`), зріз повертає сам через `TypedResults.Problem`.
+
 ## 4. Бібліотеки
 
 ### Backend

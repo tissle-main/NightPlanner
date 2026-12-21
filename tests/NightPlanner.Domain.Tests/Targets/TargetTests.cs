@@ -33,6 +33,7 @@ public sealed class TargetTests
 
         //Assert
         await Assert.That(exception.Code).IsEqualTo(ErrorCodes.TargetDeclinationInvalid);
+        await Assert.That(exception.Kind).IsEqualTo(DomainErrorKind.Validation);
     }
 
     [Test]
