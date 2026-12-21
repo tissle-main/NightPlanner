@@ -9,7 +9,7 @@ public sealed class Instrument(int siteId, string name, IReadOnlyList<string> ca
     public int Id { get; private set; }
     public int SiteId { get; private set; } = siteId;
     public string Name { get; private set; } = Guard.Text(name, Limits.NameMaxLength, ErrorCodes.InstrumentNameInvalid, "Instrument name");
-    public IReadOnlyList<string> Capabilities { get; private set; } = Common.Capabilities.Normalize(capabilities, ErrorCodes.InstrumentCapabilityRequired);
+    public IReadOnlyList<string> Capabilities { get; private set; } = Common.Capabilities.Normalize(capabilities, ErrorCodes.InstrumentCapabilityInvalid);
     public IReadOnlyList<InstrumentCompatibility> Compatibilities
     {
         get => this.compatibilities;

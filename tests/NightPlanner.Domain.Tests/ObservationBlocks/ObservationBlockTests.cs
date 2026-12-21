@@ -1,5 +1,6 @@
 using NightPlanner.Domain.Common;
 using NightPlanner.Domain.ObservationBlocks;
+using NightPlanner.Tests.Shared;
 
 namespace NightPlanner.Domain.Tests.ObservationBlocks;
 
@@ -18,7 +19,7 @@ public sealed class ObservationBlockTests
             programId: 1,
             targetId: 1,
             durationMinutes: durationMinutes,
-            requiredCapabilities: ["spectroscopy"],
+            requiredCapabilities: [KnownCapabilities.Spectroscopy],
             maxCloudCover: maxCloudCover,
             maxSeeing: maxSeeing,
             earliestStart: earliestStart,
@@ -37,7 +38,7 @@ public sealed class ObservationBlockTests
             programId: 1,
             targetId: 1,
             durationMinutes: 60,
-            requiredCapabilities: [" spectroscopy ", "slit:1.0", "spectroscopy"],
+            requiredCapabilities: [$" {KnownCapabilities.Spectroscopy} ", KnownCapabilities.Slit1Arcsec, KnownCapabilities.Spectroscopy],
             maxCloudCover: 30m,
             maxSeeing: 1.2m,
             earliestStart: null,
@@ -49,7 +50,7 @@ public sealed class ObservationBlockTests
         //Assert
         await Assert.That(block.Status).IsEqualTo(ObservationBlockStatus.Pending);
         await Assert.That(block.IsTimeCritical).IsFalse();
-        await Assert.That(capabilities).IsEqualTo("slit:1.0,spectroscopy");
+        await Assert.That(capabilities).IsEqualTo($"{KnownCapabilities.Slit1Arcsec},{KnownCapabilities.Spectroscopy}");
     }
 
     [Test]

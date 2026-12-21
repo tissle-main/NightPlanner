@@ -110,7 +110,7 @@ namespace NightPlanner.Api.Persistence.Migrations
 
                     b.PrimitiveCollection<string[]>("RequiredCapabilities")
                         .IsRequired()
-                        .HasColumnType("text[]")
+                        .HasColumnType("character varying(64)[]")
                         .HasColumnName("required_capabilities");
 
                     b.Property<DateTimeOffset?>("StartedAt")
@@ -267,7 +267,7 @@ namespace NightPlanner.Api.Persistence.Migrations
 
                     b.PrimitiveCollection<string[]>("Capabilities")
                         .IsRequired()
-                        .HasColumnType("text[]")
+                        .HasColumnType("character varying(64)[]")
                         .HasColumnName("capabilities");
 
                     b.Property<string>("Name")

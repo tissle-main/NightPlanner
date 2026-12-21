@@ -13,7 +13,7 @@ internal sealed class InstrumentConfiguration : IEntityTypeConfiguration<Instrum
         builder.HasKey(static i => i.Id);
         builder.Property(static i => i.Name).HasMaxLength(Limits.NameMaxLength);
         builder.HasIndex(static i => i.Name).IsUnique();
-        builder.PrimitiveCollection(static i => i.Capabilities);
+        builder.PrimitiveCollection(static i => i.Capabilities).ElementType().HasMaxLength(Capabilities.NameMaxLength);
         builder.HasOne<Site>().WithMany().HasForeignKey(static i => i.SiteId).OnDelete(DeleteBehavior.Restrict);
         builder.OwnsMany(static i => i.Compatibilities, static compatibility =>
         {

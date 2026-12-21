@@ -21,7 +21,7 @@ internal sealed class ObservationBlockConfiguration : IEntityTypeConfiguration<O
             table.HasCheckConstraint("ck_observation_blocks_failed_attempts", FormattableString.Invariant($"failed_attempts BETWEEN 0 AND {ObservationBlock.MaxFailedAttempts}"));
         });
         builder.HasKey(static o => o.Id);
-        builder.PrimitiveCollection(static o => o.RequiredCapabilities);
+        builder.PrimitiveCollection(static o => o.RequiredCapabilities).ElementType().HasMaxLength(Capabilities.NameMaxLength);
         builder.Property(static o => o.MaxCloudCover).HasPrecision(5, 2);
         builder.Property(static o => o.MaxSeeing).HasPrecision(5, 2);
         builder.Property(static o => o.Status).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);

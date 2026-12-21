@@ -2,6 +2,7 @@ using NightPlanner.Domain.Common;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Tests.Fakes;
+using NightPlanner.Tests.Shared;
 
 namespace NightPlanner.Domain.Tests.Nights;
 
@@ -23,7 +24,7 @@ public sealed class NightTests
     }
     private static Instrument CreateInstrument(int id, params Telescope[] compatibleTelescopes)
     {
-        Instrument instrument = EntityId.Assign(new Instrument(SiteId, $"INS-{id}", ["imaging"]), id);
+        Instrument instrument = EntityId.Assign(new Instrument(SiteId, $"INS-{id}", [KnownCapabilities.Imaging]), id);
         foreach(Telescope telescope in compatibleTelescopes)
         {
             instrument.AllowOn(telescope);
@@ -123,7 +124,7 @@ public sealed class NightTests
         //Arrange
         Night night = CreateNight();
         Telescope telescope = CreateTelescope(1, siteId: SiteId + 1);
-        Instrument instrument = EntityId.Assign(new Instrument(SiteId + 1, "INS-10", ["imaging"]), 10);
+        Instrument instrument = EntityId.Assign(new Instrument(SiteId + 1, "INS-10", [KnownCapabilities.Imaging]), 10);
         instrument.AllowOn(telescope);
 
         //Act

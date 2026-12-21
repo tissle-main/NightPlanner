@@ -1,6 +1,7 @@
 using NightPlanner.Domain.Common;
 using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Tests.Fakes;
+using NightPlanner.Tests.Shared;
 
 namespace NightPlanner.Domain.Tests.Sites;
 
@@ -20,10 +21,10 @@ public sealed class InstrumentTests
     public async Task Covers_IsTrue_WhenCapabilitiesContainAllRequirements()
     {
         //Arrange
-        Instrument spectrograph = new(1, "SPEC-1", ["spectroscopy", "slit:1.0", "slit:2.0"]);
+        Instrument spectrograph = new(1, "SPEC-1", [KnownCapabilities.Spectroscopy, KnownCapabilities.Slit1Arcsec, KnownCapabilities.Slit2Arcsec]);
 
         //Act
-        bool covers = spectrograph.Covers(["spectroscopy", "slit:1.0"]);
+        bool covers = spectrograph.Covers([KnownCapabilities.Spectroscopy, KnownCapabilities.Slit1Arcsec]);
 
         //Assert
         await Assert.That(covers).IsTrue();
@@ -33,10 +34,10 @@ public sealed class InstrumentTests
     public async Task Covers_IsFalse_WhenARequirementIsMissing()
     {
         //Arrange
-        Instrument camera = new(1, "IMG-2", ["imaging", "filter:R"]);
+        Instrument camera = new(1, "IMG-2", [KnownCapabilities.Imaging, KnownCapabilities.FilterR]);
 
         //Act
-        bool covers = camera.Covers(["spectroscopy", "slit:1.0"]);
+        bool covers = camera.Covers([KnownCapabilities.Spectroscopy, KnownCapabilities.Slit1Arcsec]);
 
         //Assert
         await Assert.That(covers).IsFalse();
@@ -46,7 +47,7 @@ public sealed class InstrumentTests
     public async Task AllowOn_MakesInstrumentCompatible()
     {
         //Arrange
-        Instrument instrument = new(1, "IMG-2", ["imaging"]);
+        Instrument instrument = new(1, "IMG-2", [KnownCapabilities.Imaging]);
 
         //Act
         instrument.AllowOn(CreateTelescope(siteId: 1));
@@ -59,7 +60,7 @@ public sealed class InstrumentTests
     public async Task AllowOn_Throws_WhenTelescopeIsOnAnotherSite()
     {
         //Arrange
-        Instrument instrument = new(1, "IMG-2", ["imaging"]);
+        Instrument instrument = new(1, "IMG-2", [KnownCapabilities.Imaging]);
         Telescope telescope = CreateTelescope(siteId: 2);
 
         //Act
@@ -78,11 +79,73 @@ public sealed class InstrumentTests
         //Act
         DomainException exception = Assert.Throws<DomainException>(static void() =>
         {
-            _ = new Instrument(1, "IMG-2", ["imaging", " "]);
+            _ = new Instrument(1, "IMG-2", [KnownCapabilities.Imaging, " "]);
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.InstrumentCapabilityRequired);
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.InstrumentCapabilityInvalid);
+    }
+
+    [Test]
+    [Arguments("Imaging")]
+    [Arguments("1imaging")]
+    [Arguments("filter:")]
+    [Arguments("filter::R")]
+    [Arguments("filter R")]
+    [Arguments(":R")]
+    [Arguments("slit:.5")]
+    public async Task Constructor_Throws_WhenCapabilityHasInvalidFormat(string capability)
+    {
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            _ = new Instrument(1, "IMG-2", [capability]);
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.InstrumentCapabilityInvalid);
+    }
+
+    [Test]
+    [Arguments(KnownCapabilities.Imaging)]
+    [Arguments(KnownCapabilities.FilterR)]
+    [Arguments(KnownCapabilities.Slit1Arcsec)]
+    [Arguments("filter:r")]
+    [Arguments("long-slit:H-alpha")]
+    [Arguments("grism:600+")]
+    public async Task Constructor_AcceptsCapability_WhenFormatIsValid(string capability)
+    {
+        //Act
+        Instrument instrument = new(1, "IMG-2", [capability]);
+
+        //Assert
+        await Assert.That(instrument.Capabilities.Single()).IsEqualTo(capability);
+    }
+
+    [Test]
+    public async Task Constructor_KeepsBothFilters_WhenOnlyParameterCaseDiffers()
+    {
+        //Act
+        Instrument camera = new(1, "IMG-2", [KnownCapabilities.FilterR, "filter:r"]);
+
+        //Assert
+        await Assert.That(camera.Capabilities).Count().IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Constructor_Throws_WhenCapabilityIsLongerThanColumn()
+    {
+        //Arrange
+        string capability = "filter:" + new string('R', Capabilities.NameMaxLength);
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            _ = new Instrument(1, "IMG-2", [capability]);
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.InstrumentCapabilityInvalid);
     }
 
     [Test]

@@ -54,7 +54,7 @@ public sealed class ObservationBlock(
     public int ProgramId { get; private set; } = programId;
     public int TargetId { get; private set; } = targetId;
     public int DurationMinutes { get; private set; } = Guard.InRange(durationMinutes, MinDurationMinutes, MaxDurationMinutes, ErrorCodes.ObDurationInvalid, "Duration minutes");
-    public IReadOnlyList<string> RequiredCapabilities { get; private set; } = Capabilities.Normalize(requiredCapabilities, ErrorCodes.ObCapabilityRequired);
+    public IReadOnlyList<string> RequiredCapabilities { get; private set; } = Capabilities.Normalize(requiredCapabilities, ErrorCodes.ObCapabilityInvalid);
     public decimal MaxCloudCover { get; private set; } = Guard.InRange(maxCloudCover, Limits.PercentMin, Limits.PercentMax, ErrorCodes.ObMaxCloudCoverInvalid, "Max cloud cover");
     public decimal MaxSeeing { get; private set; } = Guard.Positive(maxSeeing, ErrorCodes.ObMaxSeeingInvalid, "Max seeing");
     public DateTimeOffset? EarliestStart { get; private set; } = RequireEarliestStart(earliestStart, latestStart);

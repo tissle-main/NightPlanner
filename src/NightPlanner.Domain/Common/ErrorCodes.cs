@@ -13,12 +13,12 @@ public static class ErrorCodes
     public const string ForecastWindSpeedInvalid = "forecast_wind_speed_invalid";
     public const string InstrumentAlreadyCompatible = "instrument_already_compatible";
     public const string InstrumentAlreadyInstalled = "instrument_already_installed";
-    public const string InstrumentCapabilityRequired = "instrument_capability_required";
+    public const string InstrumentCapabilityInvalid = "instrument_capability_invalid";
     public const string InstrumentIncompatible = "instrument_incompatible";
     public const string InstrumentNameInvalid = "instrument_name_invalid";
     public const string InstrumentOtherSite = "instrument_other_site";
     public const string IntervalEmpty = "interval_empty";
-    public const string ObCapabilityRequired = "ob_capability_required";
+    public const string ObCapabilityInvalid = "ob_capability_invalid";
     public const string ObDurationInvalid = "ob_duration_invalid";
     public const string ObInvalidTransition = "ob_invalid_transition";
     public const string ObMaxCloudCoverInvalid = "ob_max_cloud_cover_invalid";

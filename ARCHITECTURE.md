@@ -132,7 +132,7 @@ erDiagram
         int id PK
         int site_id FK
         varchar name UK
-        text[] capabilities
+        varchar[] capabilities
     }
     instrument_compatibilities {
         int instrument_id PK,FK
@@ -177,7 +177,7 @@ erDiagram
         int program_id FK
         int target_id FK
         int duration_minutes "5..480"
-        text[] required_capabilities
+        varchar[] required_capabilities
         numeric max_cloud_cover
         numeric max_seeing
         timestamptz earliest_start "time-critical window"
