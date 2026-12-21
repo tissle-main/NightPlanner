@@ -65,7 +65,7 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
         db.Instruments.Add(instrument);
         await db.SaveChangesAsync(cancellationToken);
 
-        Night night = new(site.Id, DateOnly.FromDateTime(Dusk.UtcDateTime), Dusk, Dusk.AddHours(8));
+        Night night = new(site, Dusk, Dusk.AddHours(8));
         night.Install(instrument, telescope);
         db.Nights.Add(night);
         await db.SaveChangesAsync(cancellationToken);
@@ -142,6 +142,8 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
         await Assert.That(storedBlock.Dependencies.Single().PredecessorId).IsEqualTo(seeded.PredecessorId);
         await Assert.That(storedBlock.Dependencies.Single().LagMinutes).IsEqualTo(15);
         await Assert.That(storedProgram.ReservedMinutes).IsEqualTo(30);
+        await Assert.That(storedNight.Date).IsEqualTo(DateOnly.FromDateTime(Dusk.UtcDateTime));
+        await Assert.That(storedNight.SiteId).IsEqualTo(seeded.SiteId);
         await Assert.That(storedNight.Installations.Single().TelescopeId).IsEqualTo(seeded.TelescopeId);
         await Assert.That(storedInstrument.IsCompatibleWith(seeded.TelescopeId)).IsTrue();
     }
