@@ -81,6 +81,7 @@ public sealed class ObservationBlockLifecycleTests
 
         //Assert
         await Assert.That(exception.Code).IsEqualTo(ErrorCodes.QuotaExceeded);
+        await Assert.That(exception.Kind).IsEqualTo(DomainErrorKind.Conflict);
         await Assert.That(block.Status).IsEqualTo(ObservationBlockStatus.Pending);
         await Assert.That(program.ReservedMinutes).IsEqualTo(0);
     }
@@ -250,6 +251,7 @@ public sealed class ObservationBlockLifecycleTests
 
         //Assert
         await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObInvalidTransition);
+        await Assert.That(exception.Kind).IsEqualTo(DomainErrorKind.Conflict);
         await Assert.That(block.Status).IsEqualTo(status);
         await Assert.That(program.ReservedMinutes).IsEqualTo(reservedBefore);
         await Assert.That(program.UsedMinutes).IsEqualTo(usedBefore);

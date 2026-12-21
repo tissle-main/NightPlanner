@@ -31,7 +31,7 @@ public sealed class ScienceProgram(string name, ProgramCategory category, string
     {
         if(minutes > ReservedMinutes)
         {
-            throw new DomainException(ErrorCodes.QuotaNotReserved, string.Create(CultureInfo.InvariantCulture, $"Program {Id} has {ReservedMinutes} reserved minutes, {minutes} requested."));
+            throw new DomainException(ErrorCodes.QuotaNotReserved, string.Create(CultureInfo.InvariantCulture, $"Program {Id} has {ReservedMinutes} reserved minutes, {minutes} requested."), DomainErrorKind.Conflict);
         }
     }
     public void Reserve(int minutes)
@@ -39,7 +39,7 @@ public sealed class ScienceProgram(string name, ProgramCategory category, string
         RequirePositive(minutes);
         if(minutes > RemainingMinutes)
         {
-            throw new DomainException(ErrorCodes.QuotaExceeded, string.Create(CultureInfo.InvariantCulture, $"Program {Id} has {RemainingMinutes} minutes left, {minutes} requested."));
+            throw new DomainException(ErrorCodes.QuotaExceeded, string.Create(CultureInfo.InvariantCulture, $"Program {Id} has {RemainingMinutes} minutes left, {minutes} requested."), DomainErrorKind.Conflict);
         }
         ReservedMinutes += minutes;
     }

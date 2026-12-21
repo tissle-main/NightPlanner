@@ -35,11 +35,11 @@ public sealed class Night(int siteId, DateOnly date, DateTimeOffset start, DateT
         }
         if(IsInstalled(instrument.Id))
         {
-            throw new DomainException(ErrorCodes.InstrumentAlreadyInstalled, $"Instrument {instrument.Id} is already installed this night.");
+            throw new DomainException(ErrorCodes.InstrumentAlreadyInstalled, $"Instrument {instrument.Id} is already installed this night.", DomainErrorKind.Conflict);
         }
         if(CountInstalledOn(telescope.Id) >= telescope.Ports)
         {
-            throw new DomainException(ErrorCodes.TelescopePortsExhausted, $"Telescope {telescope.Id} has no free port this night.");
+            throw new DomainException(ErrorCodes.TelescopePortsExhausted, $"Telescope {telescope.Id} has no free port this night.", DomainErrorKind.Conflict);
         }
         this.installations.Add(new InstrumentInstallation(telescope.Id, instrument.Id));
     }

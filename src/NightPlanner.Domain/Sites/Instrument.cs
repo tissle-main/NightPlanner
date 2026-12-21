@@ -23,7 +23,7 @@ public sealed class Instrument(int siteId, string name, IReadOnlyList<string> ca
         }
         if(IsCompatibleWith(telescope.Id))
         {
-            throw new DomainException(ErrorCodes.InstrumentAlreadyCompatible, $"Instrument {Id} is already compatible with telescope {telescope.Id}.");
+            throw new DomainException(ErrorCodes.InstrumentAlreadyCompatible, $"Instrument {Id} is already compatible with telescope {telescope.Id}.", DomainErrorKind.Conflict);
         }
         this.compatibilities.Add(new InstrumentCompatibility(telescope.Id));
     }
