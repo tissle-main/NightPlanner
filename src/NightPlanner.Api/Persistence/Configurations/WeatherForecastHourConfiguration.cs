@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using NightPlanner.Domain.Common;
 using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Weather;
 
@@ -12,8 +13,8 @@ internal sealed class WeatherForecastHourConfiguration : IEntityTypeConfiguratio
     {
         builder.ToTable("weather_forecast_hours", static table =>
         {
-            table.HasCheckConstraint("ck_weather_forecast_hours_cloud_cover", "cloud_cover BETWEEN 0 AND 100");
-            table.HasCheckConstraint("ck_weather_forecast_hours_humidity", "humidity BETWEEN 0 AND 100");
+            table.HasCheckConstraint("ck_weather_forecast_hours_cloud_cover", FormattableString.Invariant($"cloud_cover BETWEEN {Limits.PercentMin} AND {Limits.PercentMax}"));
+            table.HasCheckConstraint("ck_weather_forecast_hours_humidity", FormattableString.Invariant($"humidity BETWEEN {Limits.PercentMin} AND {Limits.PercentMax}"));
             table.HasCheckConstraint("ck_weather_forecast_hours_seeing", "seeing > 0");
             table.HasCheckConstraint("ck_weather_forecast_hours_wind_speed", "wind_speed >= 0");
         });

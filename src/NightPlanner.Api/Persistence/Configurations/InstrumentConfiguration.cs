@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using NightPlanner.Domain.Common;
 using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Persistence.Configurations;
@@ -10,7 +11,7 @@ internal sealed class InstrumentConfiguration : IEntityTypeConfiguration<Instrum
     public void Configure(EntityTypeBuilder<Instrument> builder)
     {
         builder.HasKey(static i => i.Id);
-        builder.Property(static i => i.Name).HasMaxLength(100);
+        builder.Property(static i => i.Name).HasMaxLength(Limits.NameMaxLength);
         builder.HasIndex(static i => i.Name).IsUnique();
         builder.PrimitiveCollection(static i => i.Capabilities);
         builder.HasOne<Site>().WithMany().HasForeignKey(static i => i.SiteId).OnDelete(DeleteBehavior.Restrict);

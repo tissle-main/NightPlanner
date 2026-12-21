@@ -80,7 +80,7 @@ public sealed class ObservationBlockLifecycleTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("quota_exceeded");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.QuotaExceeded);
         await Assert.That(block.Status).IsEqualTo(ObservationBlockStatus.Pending);
         await Assert.That(program.ReservedMinutes).IsEqualTo(0);
     }
@@ -119,7 +119,7 @@ public sealed class ObservationBlockLifecycleTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("ob_return_reason_invalid");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObReturnReasonInvalid);
         await Assert.That(block.Status).IsEqualTo(ObservationBlockStatus.Scheduled);
     }
 
@@ -249,7 +249,7 @@ public sealed class ObservationBlockLifecycleTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("ob_invalid_transition");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObInvalidTransition);
         await Assert.That(block.Status).IsEqualTo(status);
         await Assert.That(program.ReservedMinutes).IsEqualTo(reservedBefore);
         await Assert.That(program.UsedMinutes).IsEqualTo(usedBefore);
@@ -269,7 +269,7 @@ public sealed class ObservationBlockLifecycleTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("ob_program_mismatch");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObProgramMismatch);
         await Assert.That(otherProgram.ReservedMinutes).IsEqualTo(0);
     }
     #endregion

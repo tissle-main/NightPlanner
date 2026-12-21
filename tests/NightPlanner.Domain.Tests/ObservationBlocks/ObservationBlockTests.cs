@@ -64,7 +64,7 @@ public sealed class ObservationBlockTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("ob_duration_invalid");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObDurationInvalid);
     }
 
     [Test]
@@ -91,7 +91,7 @@ public sealed class ObservationBlockTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("ob_max_cloud_cover_invalid");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObMaxCloudCoverInvalid);
     }
 
     [Test]
@@ -106,7 +106,7 @@ public sealed class ObservationBlockTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("ob_max_seeing_invalid");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObMaxSeeingInvalid);
     }
 
     [Test]
@@ -136,7 +136,7 @@ public sealed class ObservationBlockTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("ob_start_window_invalid");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObStartWindowInvalid);
     }
 
     [Test]
@@ -149,7 +149,7 @@ public sealed class ObservationBlockTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("ob_start_window_incomplete");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObStartWindowIncomplete);
     }
 
     [Test]
@@ -180,7 +180,7 @@ public sealed class ObservationBlockTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("dependency_duplicate");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.DependencyDuplicate);
         await Assert.That(block.Dependencies).IsEmpty();
     }
 
@@ -197,7 +197,7 @@ public sealed class ObservationBlockTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("ob_invalid_transition");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObInvalidTransition);
     }
 
     [Test]
@@ -210,7 +210,7 @@ public sealed class ObservationBlockTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("dependency_lag_invalid");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.DependencyLagInvalid);
     }
     #endregion
 }

@@ -13,6 +13,15 @@ internal static class Guard
         }
         return value.Trim();
     }
+    public static string Text(string value, int maxLength, string code, string name)
+    {
+        string trimmed = NotBlank(value, code, name);
+        if(trimmed.Length > maxLength)
+        {
+            throw new DomainException(code, string.Create(CultureInfo.InvariantCulture, $"{name} must be at most {maxLength} characters long."));
+        }
+        return trimmed;
+    }
     public static T InRange<T>(T value, T min, T max, string code, string name) where T : INumber<T>
     {
         if(!IsInRange(value, min, max))
@@ -54,11 +63,11 @@ internal static class Guard
     {
         if(value.Offset != TimeSpan.Zero)
         {
-            throw new DomainException("time_not_utc", $"{name} must be in UTC.");
+            throw new DomainException(ErrorCodes.TimeNotUtc, $"{name} must be in UTC.");
         }
         if(value.Ticks % TimeSpan.TicksPerMinute != 0)
         {
-            throw new DomainException("time_not_whole_minute", $"{name} must be a whole minute.");
+            throw new DomainException(ErrorCodes.TimeNotWholeMinute, $"{name} must be a whole minute.");
         }
         return value;
     }
@@ -67,7 +76,7 @@ internal static class Guard
         UtcMinute(end, nameof(end));
         if(end <= start)
         {
-            throw new DomainException("interval_empty", "Interval end must be after its start.");
+            throw new DomainException(ErrorCodes.IntervalEmpty, "Interval end must be after its start.");
         }
         return end;
     }

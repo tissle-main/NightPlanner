@@ -75,7 +75,7 @@ public sealed class NightTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("instrument_incompatible");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.InstrumentIncompatible);
     }
 
     [Test]
@@ -95,7 +95,7 @@ public sealed class NightTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("instrument_already_installed");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.InstrumentAlreadyInstalled);
     }
 
     [Test]
@@ -114,7 +114,7 @@ public sealed class NightTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("telescope_ports_exhausted");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.TelescopePortsExhausted);
     }
 
     [Test]
@@ -133,7 +133,7 @@ public sealed class NightTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("telescope_other_site");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.TelescopeOtherSite);
     }
     #endregion
 }

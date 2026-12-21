@@ -41,7 +41,7 @@ public sealed class WeatherForecastHourTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("forecast_hour_not_aligned");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ForecastHourNotAligned);
     }
 
     [Test]
@@ -71,7 +71,7 @@ public sealed class WeatherForecastHourTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("forecast_hour_mismatch");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ForecastHourMismatch);
     }
     #endregion
 }

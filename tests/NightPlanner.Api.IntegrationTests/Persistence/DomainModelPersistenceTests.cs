@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NightPlanner.Api.IntegrationTests.Infrastructure;
 using NightPlanner.Api.Persistence;
+using NightPlanner.Api.Persistence.Configurations;
 using NightPlanner.Domain.Common;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
@@ -168,7 +169,7 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
 
         //Assert
         await Assert.That(exception.SqlState).IsEqualTo(PostgresErrorCodes.UniqueViolation);
-        await Assert.That(exception.ConstraintName).IsEqualTo("ux_night_plans_published_night");
+        await Assert.That(exception.ConstraintName).IsEqualTo(NightPlanConfiguration.PublishedPlanIndex);
     }
 
     [Test]
@@ -206,7 +207,7 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
 
         //Assert
         await Assert.That(exception.SqlState).IsEqualTo(PostgresErrorCodes.CheckViolation);
-        await Assert.That(exception.ConstraintName).IsEqualTo("ck_programs_quota");
+        await Assert.That(exception.ConstraintName).IsEqualTo(ScienceProgramConfiguration.QuotaConstraint);
     }
     #endregion
 }

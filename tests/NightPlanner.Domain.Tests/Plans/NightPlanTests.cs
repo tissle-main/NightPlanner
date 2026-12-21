@@ -39,7 +39,7 @@ public sealed class NightPlanTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("plan_invalid_transition");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.PlanInvalidTransition);
     }
 
     [Test]
@@ -55,7 +55,7 @@ public sealed class NightPlanTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("plan_invalid_transition");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.PlanInvalidTransition);
     }
 
     [Test]
@@ -72,7 +72,7 @@ public sealed class NightPlanTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("plan_ob_already_assigned");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.PlanObAlreadyAssigned);
         await Assert.That(plan.Assignments).Count().IsEqualTo(1);
     }
 
@@ -91,7 +91,7 @@ public sealed class NightPlanTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("plan_closed");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.PlanClosed);
     }
 
     [Test]

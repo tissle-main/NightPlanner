@@ -75,7 +75,7 @@ public sealed class SitesTests(ApiFactory thisFactory)
 
         //Assert
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(code?.GetString()).IsEqualTo("site_not_found");
+        await Assert.That(code?.GetString()).IsEqualTo(SitesEndpoints.SiteNotFoundCode);
     }
     #endregion
 }

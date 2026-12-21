@@ -27,19 +27,19 @@ public sealed class Night(int siteId, DateOnly date, DateTimeOffset start, DateT
     {
         if(telescope.SiteId != SiteId)
         {
-            throw new DomainException("telescope_other_site", $"Telescope {telescope.Id} does not belong to site {SiteId}.");
+            throw new DomainException(ErrorCodes.TelescopeOtherSite, $"Telescope {telescope.Id} does not belong to site {SiteId}.");
         }
         if(!instrument.IsCompatibleWith(telescope.Id))
         {
-            throw new DomainException("instrument_incompatible", $"Instrument {instrument.Id} is not compatible with telescope {telescope.Id}.");
+            throw new DomainException(ErrorCodes.InstrumentIncompatible, $"Instrument {instrument.Id} is not compatible with telescope {telescope.Id}.");
         }
         if(IsInstalled(instrument.Id))
         {
-            throw new DomainException("instrument_already_installed", $"Instrument {instrument.Id} is already installed this night.");
+            throw new DomainException(ErrorCodes.InstrumentAlreadyInstalled, $"Instrument {instrument.Id} is already installed this night.");
         }
         if(CountInstalledOn(telescope.Id) >= telescope.Ports)
         {
-            throw new DomainException("telescope_ports_exhausted", $"Telescope {telescope.Id} has no free port this night.");
+            throw new DomainException(ErrorCodes.TelescopePortsExhausted, $"Telescope {telescope.Id} has no free port this night.");
         }
         this.installations.Add(new InstrumentInstallation(telescope.Id, instrument.Id));
     }

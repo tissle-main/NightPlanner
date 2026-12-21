@@ -73,7 +73,7 @@ public sealed class TimeIntervalTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("interval_empty");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.IntervalEmpty);
     }
 
     [Test]
@@ -86,7 +86,7 @@ public sealed class TimeIntervalTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("time_not_whole_minute");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.TimeNotWholeMinute);
     }
 
     [Test]
@@ -99,7 +99,7 @@ public sealed class TimeIntervalTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("time_not_utc");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.TimeNotUtc);
     }
     #endregion
 }

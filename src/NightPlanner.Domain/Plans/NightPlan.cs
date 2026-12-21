@@ -23,14 +23,14 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt)
     {
         if(Status != allowed)
         {
-            throw new DomainException("plan_invalid_transition", $"Cannot {action} plan {Id} in status {Status}.");
+            throw new DomainException(ErrorCodes.PlanInvalidTransition, $"Cannot {action} plan {Id} in status {Status}.");
         }
     }
     private void RequireOpen()
     {
         if(Status == NightPlanStatus.Closed)
         {
-            throw new DomainException("plan_closed", $"Plan {Id} is closed.");
+            throw new DomainException(ErrorCodes.PlanClosed, $"Plan {Id} is closed.");
         }
     }
 
@@ -39,7 +39,7 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt)
         RequireOpen();
         if(HasAssignmentFor(observationBlockId))
         {
-            throw new DomainException("plan_ob_already_assigned", $"Observation block {observationBlockId} is already assigned in plan {Id}.");
+            throw new DomainException(ErrorCodes.PlanObAlreadyAssigned, $"Observation block {observationBlockId} is already assigned in plan {Id}.");
         }
         Assignment assignment = new(observationBlockId, telescopeId, instrumentId, start, end);
         this.assignments.Add(assignment);
@@ -51,7 +51,7 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt)
         int removed = this.assignments.RemoveAll(a => a.ObservationBlockId == observationBlockId);
         if(removed == 0)
         {
-            throw new DomainException("plan_assignment_not_found", $"Observation block {observationBlockId} is not assigned in plan {Id}.");
+            throw new DomainException(ErrorCodes.PlanAssignmentNotFound, $"Observation block {observationBlockId} is not assigned in plan {Id}.");
         }
     }
     public bool HasAssignmentFor(int observationBlockId)

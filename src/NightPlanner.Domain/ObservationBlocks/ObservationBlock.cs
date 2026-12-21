@@ -24,7 +24,7 @@ public sealed class ObservationBlock(
     {
         if(earliestStart.HasValue != latestStart.HasValue)
         {
-            throw new DomainException("ob_start_window_incomplete", "Earliest and latest start must be set together.");
+            throw new DomainException(ErrorCodes.ObStartWindowIncomplete, "Earliest and latest start must be set together.");
         }
         if(earliestStart is null)
         {
@@ -41,7 +41,7 @@ public sealed class ObservationBlock(
         Guard.UtcMinute(latestStart.Value, nameof(latestStart));
         if(latestStart < earliestStart)
         {
-            throw new DomainException("ob_start_window_invalid", "Earliest start must not be after latest start.");
+            throw new DomainException(ErrorCodes.ObStartWindowInvalid, "Earliest start must not be after latest start.");
         }
         return latestStart;
     }
@@ -53,10 +53,10 @@ public sealed class ObservationBlock(
     public int Id { get; private set; }
     public int ProgramId { get; private set; } = programId;
     public int TargetId { get; private set; } = targetId;
-    public int DurationMinutes { get; private set; } = Guard.InRange(durationMinutes, MinDurationMinutes, MaxDurationMinutes, "ob_duration_invalid", "Duration minutes");
-    public IReadOnlyList<string> RequiredCapabilities { get; private set; } = Capabilities.Normalize(requiredCapabilities, "ob_capability_required");
-    public decimal MaxCloudCover { get; private set; } = Guard.InRange(maxCloudCover, 0m, 100m, "ob_max_cloud_cover_invalid", "Max cloud cover");
-    public decimal MaxSeeing { get; private set; } = Guard.Positive(maxSeeing, "ob_max_seeing_invalid", "Max seeing");
+    public int DurationMinutes { get; private set; } = Guard.InRange(durationMinutes, MinDurationMinutes, MaxDurationMinutes, ErrorCodes.ObDurationInvalid, "Duration minutes");
+    public IReadOnlyList<string> RequiredCapabilities { get; private set; } = Capabilities.Normalize(requiredCapabilities, ErrorCodes.ObCapabilityRequired);
+    public decimal MaxCloudCover { get; private set; } = Guard.InRange(maxCloudCover, Limits.PercentMin, Limits.PercentMax, ErrorCodes.ObMaxCloudCoverInvalid, "Max cloud cover");
+    public decimal MaxSeeing { get; private set; } = Guard.Positive(maxSeeing, ErrorCodes.ObMaxSeeingInvalid, "Max seeing");
     public DateTimeOffset? EarliestStart { get; private set; } = RequireEarliestStart(earliestStart, latestStart);
     public DateTimeOffset? LatestStart { get; private set; } = RequireLatestStart(earliestStart, latestStart);
     public DateTimeOffset SubmittedAt { get; private set; } = Guard.UtcMinute(submittedAt, nameof(submittedAt));
@@ -78,14 +78,14 @@ public sealed class ObservationBlock(
     {
         if(!allowed.Contains(Status))
         {
-            throw new DomainException("ob_invalid_transition", $"Cannot {action} observation block {Id} in status {Status}.");
+            throw new DomainException(ErrorCodes.ObInvalidTransition, $"Cannot {action} observation block {Id} in status {Status}.");
         }
     }
     private void RequireProgram(ScienceProgram program)
     {
         if(program.Id != ProgramId)
         {
-            throw new DomainException("ob_program_mismatch", $"Observation block {Id} belongs to program {ProgramId}, not {program.Id}.");
+            throw new DomainException(ErrorCodes.ObProgramMismatch, $"Observation block {Id} belongs to program {ProgramId}, not {program.Id}.");
         }
     }
     private void ReleaseIfScheduled(ScienceProgram program)
@@ -105,7 +105,7 @@ public sealed class ObservationBlock(
         {
             if(!predecessorIds.Add(dependency.PredecessorId))
             {
-                throw new DomainException("dependency_duplicate", $"Predecessor {dependency.PredecessorId} is listed more than once.");
+                throw new DomainException(ErrorCodes.DependencyDuplicate, $"Predecessor {dependency.PredecessorId} is listed more than once.");
             }
         }
         this.dependencies.Clear();
@@ -122,10 +122,10 @@ public sealed class ObservationBlock(
     {
         RequireStatus("return to pending", ObservationBlockStatus.Scheduled);
         RequireProgram(program);
-        Guard.Defined(reason, "ob_return_reason_invalid", "Return reason");
+        Guard.Defined(reason, ErrorCodes.ObReturnReasonInvalid, "Return reason");
         if(reason == ReturnReason.Failed)
         {
-            throw new DomainException("ob_return_reason_invalid", "A failure is recorded with Fail.");
+            throw new DomainException(ErrorCodes.ObReturnReasonInvalid, "A failure is recorded with Fail.");
         }
         program.Release(DurationMinutes);
         LastReturnReason = reason;

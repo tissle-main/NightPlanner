@@ -69,7 +69,7 @@ public sealed class InstrumentTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("instrument_other_site");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.InstrumentOtherSite);
     }
 
     [Test]
@@ -82,7 +82,7 @@ public sealed class InstrumentTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("instrument_capability_required");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.InstrumentCapabilityRequired);
     }
 
     [Test]
@@ -97,7 +97,7 @@ public sealed class InstrumentTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("telescope_ports_invalid");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.TelescopePortsInvalid);
     }
     #endregion
 }

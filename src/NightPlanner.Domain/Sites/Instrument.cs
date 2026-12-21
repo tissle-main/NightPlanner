@@ -8,8 +8,8 @@ public sealed class Instrument(int siteId, string name, IReadOnlyList<string> ca
 
     public int Id { get; private set; }
     public int SiteId { get; private set; } = siteId;
-    public string Name { get; private set; } = Guard.NotBlank(name, "instrument_name_required", "Instrument name");
-    public IReadOnlyList<string> Capabilities { get; private set; } = Common.Capabilities.Normalize(capabilities, "instrument_capability_required");
+    public string Name { get; private set; } = Guard.Text(name, Limits.NameMaxLength, ErrorCodes.InstrumentNameInvalid, "Instrument name");
+    public IReadOnlyList<string> Capabilities { get; private set; } = Common.Capabilities.Normalize(capabilities, ErrorCodes.InstrumentCapabilityRequired);
     public IReadOnlyList<InstrumentCompatibility> Compatibilities
     {
         get => this.compatibilities;
@@ -19,11 +19,11 @@ public sealed class Instrument(int siteId, string name, IReadOnlyList<string> ca
     {
         if(telescope.SiteId != SiteId)
         {
-            throw new DomainException("instrument_other_site", $"Telescope {telescope.Id} belongs to another site than instrument {Id}.");
+            throw new DomainException(ErrorCodes.InstrumentOtherSite, $"Telescope {telescope.Id} belongs to another site than instrument {Id}.");
         }
         if(IsCompatibleWith(telescope.Id))
         {
-            throw new DomainException("instrument_already_compatible", $"Instrument {Id} is already compatible with telescope {telescope.Id}.");
+            throw new DomainException(ErrorCodes.InstrumentAlreadyCompatible, $"Instrument {Id} is already compatible with telescope {telescope.Id}.");
         }
         this.compatibilities.Add(new InstrumentCompatibility(telescope.Id));
     }

@@ -17,7 +17,7 @@ public sealed class TargetTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("target_right_ascension_invalid");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.TargetRightAscensionInvalid);
     }
 
     [Test]
@@ -32,7 +32,7 @@ public sealed class TargetTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("target_declination_invalid");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.TargetDeclinationInvalid);
     }
 
     [Test]

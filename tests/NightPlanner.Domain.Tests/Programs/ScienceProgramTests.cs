@@ -44,7 +44,7 @@ public sealed class ScienceProgramTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("quota_exceeded");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.QuotaExceeded);
         await Assert.That(program.ReservedMinutes).IsEqualTo(150);
     }
 
@@ -75,7 +75,7 @@ public sealed class ScienceProgramTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("quota_not_reserved");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.QuotaNotReserved);
     }
 
     [Test]
@@ -93,7 +93,7 @@ public sealed class ScienceProgramTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("quota_minutes_invalid");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.QuotaMinutesInvalid);
     }
 
     [Test]
@@ -106,7 +106,7 @@ public sealed class ScienceProgramTests
         });
 
         //Assert
-        await Assert.That(exception.Code).IsEqualTo("program_category_invalid");
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ProgramCategoryInvalid);
     }
     #endregion
 }
