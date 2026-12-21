@@ -32,7 +32,8 @@ TUnit працює на Microsoft.Testing.Platform, тому в `global.json` м
 - FMT-1: код, коментарі, логи й винятки — англійською.
 - FMT-2: UTF-8, LF, файл без завершального переводу рядка (це стосується й `.md`).
 - FMT-3: кожен тип в окремому файлі, без вкладених типів. Тому вертикальний зріз — це папка з кількома файлами, а не один файл.
-- NAM-3: звертання до полів через `this.`.
+- NAM-3: `this.` лише перед непублічними полями. Властивості, методи й події — без `this.`.
+- TYP-5: primary constructor скрізь, де можливо; перевірка аргументів — у статичних методах, які викликають ініціалізатори.
 - DAT-2: час лише в UTC і лише через `TimeProvider`.
 - TST-1…TST-5: назви тестів, `//Arrange //Act //Assert`, stub-и в `Fakes/`, поведінку БД перевіряємо тільки integration-тестами.
 
@@ -44,11 +45,30 @@ TUnit працює на Microsoft.Testing.Platform, тому в `global.json` м
 src/
   NightPlanner.Domain/     агрегати й value objects, 0 залежностей
   NightPlanner.Planning/   правила I1–I14, стратегії, алгоритми; залежить лише від Domain
-  NightPlanner.Api/        Features/ (зрізи), Persistence/ (EF), Jobs/, Infrastructure/
-  NightPlanner.DataGen/    детермінований генератор даних (seed, scale)
+  NightPlanner.Api/        Features/ (зрізи), Persistence/ (EF, міграції), Jobs/, Infrastructure/
+  NightPlanner.Web/        Blazor WebAssembly; у Docker його роздає nginx і проксує /api на API
+  NightPlanner.DataGen/    детермінований генератор даних (seed, scale) — з'явиться в M1
 tests/
-  Domain.Tests, Planning.Tests, Api.IntegrationTests, Benchmarks
+  NightPlanner.Domain.Tests/, NightPlanner.Planning.Tests/ (+ архітектурні тести),
+  NightPlanner.Api.IntegrationTests/ (Testcontainers), NightPlanner.Benchmarks/ — з'явиться в M3
 ```
+
+Проєкт додаємо тоді, коли в ньому з'являється перший реальний код, а не «про запас».
+
+## Команди
+
+```powershell
+dotnet build NightPlanner.slnx
+dotnet test --solution NightPlanner.slnx                        # integration-тестам потрібен запущений Docker
+dotnet format style NightPlanner.slnx --verify-no-changes
+dotnet format analyzers NightPlanner.slnx --verify-no-changes
+dotnet ef migrations add <Name> --project src/NightPlanner.Api --output-dir Persistence/Migrations
+docker compose up -d --build                                    # web :8081, api :8080 (/scalar), postgres :5432
+```
+
+- `dotnet sln add` у SDK 11 ламається на проєктах, що посилаються на Domain, тому `NightPlanner.slnx` редагуємо вручну.
+- Після `dotnet new` і `dotnet ef migrations add` прибираємо BOM, CRLF і завершальний перевод рядка (FMT-2).
+- Назви тестів з `_` (TST-1) конфліктують з CA1707, тому в `tests/.editorconfig` його вимкнено.
 
 Правила, які не можна порушувати:
 

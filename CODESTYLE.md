@@ -52,7 +52,9 @@
 
 - **NAM-1.** Типи, методи, властивості — `PascalCase`. Локальні змінні й параметри — `camelCase`. Інтерфейси — `I…`.
 - **NAM-2.** Поля: `public` — `PascalCase`; усі інші — `camelCase` без префікса. Константи та `static readonly` поля — `PascalCase` незалежно від доступу. [збірка: IDE1006]
-- **NAM-3.** До поля екземпляра завжди звертаємося через `this.`: `this.orders.Add(order)`. [збірка: IDE0009]
+- **NAM-3.** `this.` пишемо лише перед непублічними полями екземпляра: `this.orders.Add(order)`. До властивостей, методів, подій і публічних полів звертаємося без `this.`: `Name = name`, `Validate()`. [збірка: IDE0009, IDE0003]
+
+  Обмеження аналізатора: IDE0009 не розрізняє доступ і вимагає `this.` також перед публічними полями екземпляра. Якщо таке поле з'явиться, перевірку для нього вимикаємо локально з поясненням.
 - **NAM-4.** Параметри первинного конструктора:
   - якщо параметр використовується в членах класу як поле (захоплюється), його назва — `this<Name>`: `thisRepository`, `thisLogger`;
   - якщо параметр потрібен лише для ініціалізації (передається в базовий конструктор чи в ініціалізатор поля), назва звичайна, `camelCase`;
@@ -564,7 +566,44 @@
       Task<Order?> GetAsync(Guid id, CancellationToken cancellationToken);
   }
   ```
-- **TYP-5.** Залежності передаються через primary constructors.
+- **TYP-5.** Конструктор пишемо як primary constructor скрізь, де це можливо: залежності, ініціалізація полів і властивостей, виклик базового конструктора. Перевірку аргументів виносимо в статичний метод, який викликає ініціалізатор. Звичайний конструктор — лише коли primary неможливий: потрібно кілька конструкторів з різною логікою або ініціалізацію не виразити ініціалізаторами. [збірка: IDE0290 ловить лише конструктори, що просто присвоюють параметри; решта — рев'ю]
+
+  ```csharp
+  //так
+  public sealed class DomainException(string code, string message) : Exception(message)
+  {
+      public string Code { get; } = code;
+  }
+
+  public sealed class Site(string name)
+  {
+      #region Static
+      private static string RequireName(string name)
+      {
+          if(string.IsNullOrWhiteSpace(name))
+          {
+              throw new DomainException("site_name_required", "Site name is required.");
+          }
+          return name.Trim();
+      }
+      #endregion
+
+      #region Instance
+      public string Name { get; private set; } = RequireName(name);
+      #endregion
+  }
+
+  //не так
+  public sealed class DomainException : Exception
+  {
+      public string Code { get; }
+
+      public DomainException(string code, string message) : base(message)
+      {
+          Code = code;
+      }
+  }
+  ```
 - **TYP-6.** DTO, запити, відповіді та value objects — `sealed record`.
 - **TYP-7.** Nullable увімкнено. `!` допустимий лише в тестах після перевірки на `null`.
 - **TYP-8.** До успадкованого члена, який у класі не перевизначено, звертаємося через `base.`: `base.StateHasChanged()`, `base.Database`. До перевизначеного (`override`) — без префікса; `base.` для нього лише для виклику батьківської реалізації всередині перевизначення. [рев'ю]
@@ -625,7 +664,7 @@
       #endregion
   }
 
-  public readonly struct Weight
+  public readonly struct Weight(decimal grams)
   {
       #region Static
       private const decimal GramsPerKilogram = 1000m;
@@ -649,16 +688,11 @@
       #endregion
 
       #region Instance
-      private readonly decimal grams;
+      private readonly decimal grams = grams;
 
       public decimal Kilograms
       {
           get => this.grams / GramsPerKilogram;
-      }
-
-      public Weight(decimal grams)
-      {
-          this.grams = grams;
       }
       #endregion
 
@@ -806,7 +840,7 @@
 | FMT-2 | `indent_size`, `end_of_line = lf`, `insert_final_newline = false` |
 | FMT-4 | `csharp_style_namespace_declarations = file_scoped` |
 | NAM-2 | `dotnet_naming_rule.*`: константи й `static readonly` — `PascalCase` (оголошені першими, тож мають пріоритет), `public` поля — `PascalCase`, решта полів — `camelCase`; IDE1006 — warning |
-| NAM-3 | `dotnet_style_qualification_for_field = true`, IDE0009 — warning |
+| NAM-3 | `dotnet_style_qualification_for_field = true`, `dotnet_style_qualification_for_property/method/event = false`, IDE0009 й IDE0003 — warning |
 | LAY-1 | `csharp_prefer_braces = true`, IDE0011 — warning |
 | LAY-3 | `csharp_space_after_keywords_in_control_flow_statements = false` |
 | VAR-1 | `csharp_style_var_for_built_in_types = false`, `csharp_style_var_when_type_is_apparent = true`, `csharp_style_var_elsewhere = false`, IDE0008 — warning |
@@ -814,6 +848,7 @@
 | MEM-1 | `csharp_style_expression_bodied_methods/constructors/operators/local_functions = false`, IDE0021–IDE0024, IDE0061 — warning |
 | MEM-3 | `csharp_style_expression_bodied_properties/indexers = false`, IDE0025, IDE0026 — warning |
 | TYP-3 | `dotnet_style_require_accessibility_modifiers = always`, IDE0040 — warning |
+| TYP-5 | `csharp_style_prefer_primary_constructors = true`, IDE0290 — warning |
 | ASY-3 | CA2007 — none |
 | — | IDE0055 (форматування) — none, див. нижче |
 

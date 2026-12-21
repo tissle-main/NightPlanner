@@ -1,0 +1,3 @@
+[*.cs]
+#TST-1 separates parts of test names with underscores
+dotnet_diagnostic.CA1707.severity = none

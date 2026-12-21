@@ -1,0 +1,60 @@
+@page "/"
+@inject HttpClient Http
+
+<PageTitle>NightPlanner</PageTitle>
+
+<h1>Майданчики</h1>
+
+@if(this.error is not null)
+{
+  <p class="error">Не вдалося завантажити майданчики: @this.error</p>
+}
+else if(this.sites is null)
+{
+  <p>Завантаження…</p>
+}
+else if(this.sites.Count == 0)
+{
+  <p>Майданчиків ще немає.</p>
+}
+else
+{
+  <table>
+    <thead>
+      <tr>
+        <th>Назва</th>
+        <th>Часовий пояс</th>
+      </tr>
+    </thead>
+    <tbody>
+      @foreach(SiteResponse site in this.sites)
+      {
+        <tr @key=@site.Id>
+          <td>@site.Name</td>
+          <td>@site.TimeZoneId</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
+
+@code
+{
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            this.sites = await Http.GetFromJsonAsync<List<SiteResponse>>(new Uri("api/sites", UriKind.Relative)) ?? [];
+        }
+        catch(HttpRequestException exception)
+        {
+            this.error = exception.Message;
+        }
+    }
+}
+
+@code
+{
+    private List<SiteResponse>? sites;
+    private string? error;
+}
