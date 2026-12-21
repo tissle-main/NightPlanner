@@ -1,0 +1,68 @@
+using NightPlanner.Domain.Common;
+
+namespace NightPlanner.Domain.Weather;
+
+public sealed class WeatherForecastHour(
+    int siteId,
+    DateTimeOffset start,
+    decimal cloudCover,
+    decimal seeing,
+    decimal humidity,
+    decimal windSpeed
+)
+{
+    #region Static
+    public const decimal ClosingHumidity = 85m;
+    public const decimal ClosingWindSpeed = 15m;
+
+    private static DateTimeOffset RequireWholeHour(DateTimeOffset start)
+    {
+        Guard.UtcMinute(start, nameof(start));
+        if(start.Minute != 0)
+        {
+            throw new DomainException("forecast_hour_not_aligned", "A forecast interval must start at a whole UTC hour.");
+        }
+        return start;
+    }
+    #endregion
+
+    #region Instance
+    public long Id { get; private set; }
+    public int SiteId { get; private set; } = siteId;
+    public DateTimeOffset Start { get; private set; } = RequireWholeHour(start);
+    public decimal CloudCover { get; private set; } = Guard.InRange(cloudCover, 0m, 100m, "forecast_cloud_cover_invalid", "Cloud cover");
+    public decimal Seeing { get; private set; } = Guard.Positive(seeing, "forecast_seeing_invalid", "Seeing");
+    public decimal Humidity { get; private set; } = Guard.InRange(humidity, 0m, 100m, "forecast_humidity_invalid", "Humidity");
+    public decimal WindSpeed { get; private set; } = Guard.AtLeast(windSpeed, 0m, "forecast_wind_speed_invalid", "Wind speed");
+    public DateTimeOffset End
+    {
+        get => Start.AddHours(1);
+    }
+    public TimeInterval Interval
+    {
+        get => new(Start, End);
+    }
+    public bool IsSiteClosed
+    {
+        get => Humidity > ClosingHumidity || WindSpeed > ClosingWindSpeed;
+    }
+
+    //A newer forecast for the same hour replaces the previous one.
+    public void Replace(WeatherForecastHour newer)
+    {
+        if(!IsSameHour(newer))
+        {
+            throw new DomainException("forecast_hour_mismatch", "Only a forecast for the same site and hour can replace this one.");
+        }
+        CloudCover = newer.CloudCover;
+        Seeing = newer.Seeing;
+        Humidity = newer.Humidity;
+        WindSpeed = newer.WindSpeed;
+
+        bool IsSameHour(WeatherForecastHour other)
+        {
+            return other.SiteId == SiteId && other.Start == Start;
+        }
+    }
+    #endregion
+}

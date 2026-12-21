@@ -1,0 +1,174 @@
+using NightPlanner.Domain.Common;
+using NightPlanner.Domain.Programs;
+
+namespace NightPlanner.Domain.ObservationBlocks;
+
+public sealed class ObservationBlock(
+    int programId,
+    int targetId,
+    int durationMinutes,
+    IReadOnlyList<string> requiredCapabilities,
+    decimal maxCloudCover,
+    decimal maxSeeing,
+    DateTimeOffset? earliestStart,
+    DateTimeOffset? latestStart,
+    DateTimeOffset submittedAt
+)
+{
+    #region Static
+    public const int MinDurationMinutes = 5;
+    public const int MaxDurationMinutes = 480;
+    public const int MaxFailedAttempts = 3;
+
+    private static DateTimeOffset? RequireEarliestStart(DateTimeOffset? earliestStart, DateTimeOffset? latestStart)
+    {
+        if(earliestStart.HasValue != latestStart.HasValue)
+        {
+            throw new DomainException("ob_start_window_incomplete", "Earliest and latest start must be set together.");
+        }
+        if(earliestStart is null)
+        {
+            return null;
+        }
+        return Guard.UtcMinute(earliestStart.Value, nameof(earliestStart));
+    }
+    private static DateTimeOffset? RequireLatestStart(DateTimeOffset? earliestStart, DateTimeOffset? latestStart)
+    {
+        if(latestStart is null)
+        {
+            return null;
+        }
+        Guard.UtcMinute(latestStart.Value, nameof(latestStart));
+        if(latestStart < earliestStart)
+        {
+            throw new DomainException("ob_start_window_invalid", "Earliest start must not be after latest start.");
+        }
+        return latestStart;
+    }
+    #endregion
+
+    #region Instance
+    private readonly List<Dependency> dependencies = [];
+
+    public int Id { get; private set; }
+    public int ProgramId { get; private set; } = programId;
+    public int TargetId { get; private set; } = targetId;
+    public int DurationMinutes { get; private set; } = Guard.InRange(durationMinutes, MinDurationMinutes, MaxDurationMinutes, "ob_duration_invalid", "Duration minutes");
+    public IReadOnlyList<string> RequiredCapabilities { get; private set; } = Capabilities.Normalize(requiredCapabilities, "ob_capability_required");
+    public decimal MaxCloudCover { get; private set; } = Guard.InRange(maxCloudCover, 0m, 100m, "ob_max_cloud_cover_invalid", "Max cloud cover");
+    public decimal MaxSeeing { get; private set; } = Guard.Positive(maxSeeing, "ob_max_seeing_invalid", "Max seeing");
+    public DateTimeOffset? EarliestStart { get; private set; } = RequireEarliestStart(earliestStart, latestStart);
+    public DateTimeOffset? LatestStart { get; private set; } = RequireLatestStart(earliestStart, latestStart);
+    public DateTimeOffset SubmittedAt { get; private set; } = Guard.UtcMinute(submittedAt, nameof(submittedAt));
+    public ObservationBlockStatus Status { get; private set; } = ObservationBlockStatus.Pending;
+    public int FailedAttempts { get; private set; }
+    public ReturnReason? LastReturnReason { get; private set; }
+    public DateTimeOffset? StartedAt { get; private set; }
+    public DateTimeOffset? CompletedAt { get; private set; }
+    public bool IsTimeCritical
+    {
+        get => EarliestStart is not null;
+    }
+    public IReadOnlyList<Dependency> Dependencies
+    {
+        get => this.dependencies;
+    }
+
+    private void RequireStatus(string action, params ReadOnlySpan<ObservationBlockStatus> allowed)
+    {
+        if(!allowed.Contains(Status))
+        {
+            throw new DomainException("ob_invalid_transition", $"Cannot {action} observation block {Id} in status {Status}.");
+        }
+    }
+    private void RequireProgram(ScienceProgram program)
+    {
+        if(program.Id != ProgramId)
+        {
+            throw new DomainException("ob_program_mismatch", $"Observation block {Id} belongs to program {ProgramId}, not {program.Id}.");
+        }
+    }
+    private void ReleaseIfScheduled(ScienceProgram program)
+    {
+        if(Status == ObservationBlockStatus.Scheduled)
+        {
+            program.Release(DurationMinutes);
+        }
+    }
+
+    public void ReplaceDependencies(IEnumerable<Dependency> newDependencies)
+    {
+        RequireStatus("change dependencies of", ObservationBlockStatus.Pending);
+        List<Dependency> replacement = [.. newDependencies];
+        HashSet<int> predecessorIds = [];
+        foreach(Dependency dependency in replacement)
+        {
+            if(!predecessorIds.Add(dependency.PredecessorId))
+            {
+                throw new DomainException("dependency_duplicate", $"Predecessor {dependency.PredecessorId} is listed more than once.");
+            }
+        }
+        this.dependencies.Clear();
+        this.dependencies.AddRange(replacement);
+    }
+    public void Schedule(ScienceProgram program)
+    {
+        RequireStatus("schedule", ObservationBlockStatus.Pending);
+        RequireProgram(program);
+        program.Reserve(DurationMinutes);
+        Status = ObservationBlockStatus.Scheduled;
+    }
+    public void ReturnToPending(ScienceProgram program, ReturnReason reason)
+    {
+        RequireStatus("return to pending", ObservationBlockStatus.Scheduled);
+        RequireProgram(program);
+        Guard.Defined(reason, "ob_return_reason_invalid", "Return reason");
+        if(reason == ReturnReason.Failed)
+        {
+            throw new DomainException("ob_return_reason_invalid", "A failure is recorded with Fail.");
+        }
+        program.Release(DurationMinutes);
+        LastReturnReason = reason;
+        Status = ObservationBlockStatus.Pending;
+    }
+    public void Start(DateTimeOffset startedAt)
+    {
+        RequireStatus("start", ObservationBlockStatus.Scheduled);
+        StartedAt = Guard.UtcMinute(startedAt, nameof(startedAt));
+        Status = ObservationBlockStatus.InProgress;
+    }
+    public void Complete(ScienceProgram program, DateTimeOffset completedAt)
+    {
+        RequireStatus("complete", ObservationBlockStatus.InProgress);
+        RequireProgram(program);
+        Guard.UtcMinute(completedAt, nameof(completedAt));
+        program.Consume(DurationMinutes);
+        CompletedAt = completedAt;
+        Status = ObservationBlockStatus.Completed;
+    }
+    public void Fail(ScienceProgram program)
+    {
+        RequireStatus("fail", ObservationBlockStatus.InProgress);
+        RequireProgram(program);
+        program.Release(DurationMinutes);
+        FailedAttempts++;
+        StartedAt = null;
+        LastReturnReason = ReturnReason.Failed;
+        Status = FailedAttempts < MaxFailedAttempts ? ObservationBlockStatus.Pending : ObservationBlockStatus.Abandoned;
+    }
+    public void Withdraw(ScienceProgram program)
+    {
+        RequireStatus("withdraw", ObservationBlockStatus.Pending, ObservationBlockStatus.Scheduled);
+        RequireProgram(program);
+        ReleaseIfScheduled(program);
+        Status = ObservationBlockStatus.Withdrawn;
+    }
+    public void Cancel(ScienceProgram program)
+    {
+        RequireStatus("cancel", ObservationBlockStatus.Pending, ObservationBlockStatus.Scheduled);
+        RequireProgram(program);
+        ReleaseIfScheduled(program);
+        Status = ObservationBlockStatus.Cancelled;
+    }
+    #endregion
+}

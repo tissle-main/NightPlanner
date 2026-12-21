@@ -1,0 +1,53 @@
+using NightPlanner.Domain.Common;
+using NightPlanner.Domain.Sites;
+
+namespace NightPlanner.Domain.Nights;
+
+//A night is identified by its site and the UTC date it starts on; it may cross midnight UTC.
+public sealed class Night(int siteId, DateOnly date, DateTimeOffset start, DateTimeOffset end)
+{
+    private readonly List<InstrumentInstallation> installations = [];
+
+    public int Id { get; private set; }
+    public int SiteId { get; private set; } = siteId;
+    public DateOnly Date { get; private set; } = date;
+    public DateTimeOffset Start { get; private set; } = Guard.UtcMinute(start, nameof(start));
+    public DateTimeOffset End { get; private set; } = Guard.IntervalEnd(start, end);
+    public TimeInterval Interval
+    {
+        get => new(Start, End);
+    }
+    public IReadOnlyList<InstrumentInstallation> Installations
+    {
+        get => this.installations;
+    }
+
+    public void Install(Instrument instrument, Telescope telescope)
+    {
+        if(telescope.SiteId != SiteId)
+        {
+            throw new DomainException("telescope_other_site", $"Telescope {telescope.Id} does not belong to site {SiteId}.");
+        }
+        if(!instrument.IsCompatibleWith(telescope.Id))
+        {
+            throw new DomainException("instrument_incompatible", $"Instrument {instrument.Id} is not compatible with telescope {telescope.Id}.");
+        }
+        if(IsInstalled(instrument.Id))
+        {
+            throw new DomainException("instrument_already_installed", $"Instrument {instrument.Id} is already installed this night.");
+        }
+        if(CountInstalledOn(telescope.Id) >= telescope.Ports)
+        {
+            throw new DomainException("telescope_ports_exhausted", $"Telescope {telescope.Id} has no free port this night.");
+        }
+        this.installations.Add(new InstrumentInstallation(telescope.Id, instrument.Id));
+    }
+    public bool IsInstalled(int instrumentId)
+    {
+        return this.installations.Exists(i => i.InstrumentId == instrumentId);
+    }
+    public int CountInstalledOn(int telescopeId)
+    {
+        return this.installations.Count(i => i.TelescopeId == telescopeId);
+    }
+}

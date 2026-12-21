@@ -1,0 +1,139 @@
+using NightPlanner.Domain.Common;
+using NightPlanner.Domain.Nights;
+using NightPlanner.Domain.Sites;
+using NightPlanner.Domain.Tests.Fakes;
+
+namespace NightPlanner.Domain.Tests.Nights;
+
+public sealed class NightTests
+{
+    #region Static
+    private const int SiteId = 1;
+
+    private static readonly DateTimeOffset Dusk = new(2026, 3, 14, 23, 30, 0, TimeSpan.Zero);
+
+    private static Night CreateNight()
+    {
+        return new Night(SiteId, new DateOnly(2026, 3, 14), Dusk, Dusk.AddHours(9));
+    }
+    private static Telescope CreateTelescope(int id, int siteId = SiteId, int ports = 1)
+    {
+        Telescope telescope = new(siteId, $"T{id}", changeOverMinutes: 15, slewRateDegPerMin: 10d, settleMinutes: 2, ports: ports);
+        return EntityId.Assign(telescope, id);
+    }
+    private static Instrument CreateInstrument(int id, params Telescope[] compatibleTelescopes)
+    {
+        Instrument instrument = EntityId.Assign(new Instrument(SiteId, $"INS-{id}", ["imaging"]), id);
+        foreach(Telescope telescope in compatibleTelescopes)
+        {
+            instrument.AllowOn(telescope);
+        }
+        return instrument;
+    }
+    #endregion
+
+    #region Instance
+    [Test]
+    public async Task Constructor_AcceptsNightCrossingMidnight()
+    {
+        //Act
+        Night night = CreateNight();
+
+        //Assert
+        await Assert.That(night.Interval.DurationMinutes).IsEqualTo(9 * 60);
+        await Assert.That(night.End.Date).IsEqualTo(new DateTime(2026, 3, 15));
+    }
+
+    [Test]
+    public async Task Install_AddsInstrumentToTelescope()
+    {
+        //Arrange
+        Night night = CreateNight();
+        Telescope telescope = CreateTelescope(1);
+        Instrument instrument = CreateInstrument(10, telescope);
+
+        //Act
+        night.Install(instrument, telescope);
+
+        //Assert
+        await Assert.That(night.IsInstalled(10)).IsTrue();
+        await Assert.That(night.CountInstalledOn(1)).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Install_Throws_WhenInstrumentIsIncompatible()
+    {
+        //Arrange
+        Night night = CreateNight();
+        Telescope telescope = CreateTelescope(1);
+        Instrument instrument = CreateInstrument(10, CreateTelescope(2));
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            night.Install(instrument, telescope);
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo("instrument_incompatible");
+    }
+
+    [Test]
+    public async Task Install_Throws_WhenInstrumentIsAlreadyOnAnotherTelescope()
+    {
+        //Arrange
+        Night night = CreateNight();
+        Telescope first = CreateTelescope(1);
+        Telescope second = CreateTelescope(2);
+        Instrument instrument = CreateInstrument(10, first, second);
+        night.Install(instrument, first);
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            night.Install(instrument, second);
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo("instrument_already_installed");
+    }
+
+    [Test]
+    public async Task Install_Throws_WhenTelescopePortsAreTaken()
+    {
+        //Arrange
+        Night night = CreateNight();
+        Telescope telescope = CreateTelescope(1, ports: 1);
+        night.Install(CreateInstrument(10, telescope), telescope);
+        Instrument second = CreateInstrument(11, telescope);
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            night.Install(second, telescope);
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo("telescope_ports_exhausted");
+    }
+
+    [Test]
+    public async Task Install_Throws_WhenTelescopeIsOnAnotherSite()
+    {
+        //Arrange
+        Night night = CreateNight();
+        Telescope telescope = CreateTelescope(1, siteId: SiteId + 1);
+        Instrument instrument = EntityId.Assign(new Instrument(SiteId + 1, "INS-10", ["imaging"]), 10);
+        instrument.AllowOn(telescope);
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            night.Install(instrument, telescope);
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo("telescope_other_site");
+    }
+    #endregion
+}
