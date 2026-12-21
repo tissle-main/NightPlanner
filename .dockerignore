@@ -1,5 +1,7 @@
 **/bin/
 **/obj/
+.tools/
+src/NightPlanner.Web/wwwroot/css/app.css
 .git/
 .github/
 .vs/

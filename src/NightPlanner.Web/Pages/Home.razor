@@ -3,35 +3,35 @@
 
 <PageTitle>NightPlanner</PageTitle>
 
-<h1>Майданчики</h1>
+<h1 class="mb-4 text-2xl font-semibold">Майданчики</h1>
 
 @if(this.error is not null)
 {
-  <p class="error">Не вдалося завантажити майданчики: @this.error</p>
+  <p class="rounded-md bg-red-50 px-4 py-3 text-red-700">Не вдалося завантажити майданчики: @this.error</p>
 }
 else if(this.sites is null)
 {
-  <p>Завантаження…</p>
+  <p class="text-slate-500">Завантаження…</p>
 }
 else if(this.sites.Count == 0)
 {
-  <p>Майданчиків ще немає.</p>
+  <p class="text-slate-500">Майданчиків ще немає.</p>
 }
 else
 {
-  <table>
-    <thead>
+  <table class="w-full overflow-hidden rounded-lg bg-white text-left shadow-sm">
+    <thead class="bg-slate-100 text-sm text-slate-600">
       <tr>
-        <th>Назва</th>
-        <th>Часовий пояс</th>
+        <th class="px-4 py-2 font-medium">Назва</th>
+        <th class="px-4 py-2 font-medium">Часовий пояс</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody class="divide-y divide-slate-100">
       @foreach(SiteResponse site in this.sites)
       {
-        <tr @key=@site.Id>
-          <td>@site.Name</td>
-          <td>@site.TimeZoneId</td>
+        <tr @key=@site.Id class="hover:bg-slate-50">
+          <td class="px-4 py-2">@site.Name</td>
+          <td class="px-4 py-2 text-slate-600">@site.TimeZoneId</td>
         </tr>
       }
     </tbody>

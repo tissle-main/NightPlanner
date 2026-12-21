@@ -18,7 +18,7 @@
 - **Фонові задачі:** власна черга в таблиці PostgreSQL + `BackgroundService`.
 - **Алгоритми:** лише BCL, без сторонніх солверів.
 - **Тести:** TUnit (з вбудованими assertions), CsCheck, Testcontainers.PostgreSql, Microsoft.AspNetCore.Mvc.Testing, Microsoft.Extensions.TimeProvider.Testing, NetArchTest.Rules, BenchmarkDotNet. Бібліотек для моків немає (TST-4).
-- **Frontend:** Blazor WebAssembly, діаграма Ганта й граф залежностей на SVG.
+- **Frontend:** Blazor WebAssembly + Tailwind CSS 4 (standalone CLI, без Node.js), діаграма Ганта й граф залежностей на SVG. Стилі — лише утилітні класи Tailwind у розмітці; `Styles/app.css` — вхідний файл, `wwwroot/css/app.css` генерується збіркою й ігнорується git.
 - **Інфраструктура:** `docker compose up` піднімає API, БД і frontend. GitHub Actions на кожен push: збірка, `dotnet format style/analyzers --verify-no-changes`, unit- та integration-тести. Версії пакетів — у `Directory.Packages.props`.
 
 Не використовуємо: MediatR, AutoMapper, репозиторії поверх EF Core, Hangfire/Quartz, бібліотеки для моків.
@@ -69,6 +69,8 @@ docker compose up -d --build                                    # web :8081, api
 - `dotnet sln add` у SDK 11 ламається на проєктах, що посилаються на Domain, тому `NightPlanner.slnx` редагуємо вручну.
 - Після `dotnet new` і `dotnet ef migrations add` прибираємо BOM, CRLF і завершальний перевод рядка (FMT-2).
 - Назви тестів з `_` (TST-1) конфліктують з CA1707, тому в `tests/.editorconfig` його вимкнено.
+- `dotnet build` проєкту Web запускає Tailwind standalone CLI (`src/NightPlanner.Web/Tailwind.targets`). CLI завантажується в `.tools/` і перевіряється за SHA-256. Щоб оновити Tailwind, змініть `TailwindVersion` і всі хеші з `sha256sums.txt` відповідного релізу.
+- Спостереження за стилями: `dotnet msbuild src/NightPlanner.Web -t:WatchTailwindCss`.
 
 Правила, які не можна порушувати:
 

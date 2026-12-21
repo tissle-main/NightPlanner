@@ -9,14 +9,14 @@
   <link rel="stylesheet" href="css/app.css" />
   <script type="importmap"></script>
 </head>
-<body>
+<body class="bg-slate-50 text-slate-800 antialiased">
   <div id="app">
-    <p class="loading">Завантаження…</p>
+    <p class="p-6 text-slate-500">Завантаження…</p>
   </div>
-  <div id="blazor-error-ui">
+  <div id="blazor-error-ui" class="fixed bottom-0 left-0 hidden w-full bg-amber-100 px-5 py-2.5 text-amber-900">
     Сталася помилка.
-    <a href="." class="reload">Перезавантажити</a>
-    <span class="dismiss">✕</span>
+    <a href="." class="reload underline">Перезавантажити</a>
+    <span class="dismiss absolute top-2 right-3 cursor-pointer">✕</span>
   </div>
   <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
 </body>

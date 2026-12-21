@@ -1,0 +1,5 @@
+/*Sources are listed explicitly: automatic detection depends on .gitignore, which the Docker build does not have.*/
+@import "tailwindcss" source(none);
+
+@source "../**/*.razor";
+@source "../wwwroot/index.html";

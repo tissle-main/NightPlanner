@@ -1,0 +1,56 @@
+<Project>
+  <!--Standalone Tailwind CSS CLI: no Node.js needed. Hashes come from the release's sha256sums.txt.-->
+  <PropertyGroup>
+    <TailwindVersion>4.3.5</TailwindVersion>
+    <TailwindArchitecture>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)</TailwindArchitecture>
+    <TailwindDirectory>$(MSBuildThisFileDirectory)../../.tools/tailwindcss/$(TailwindVersion)/</TailwindDirectory>
+    <TailwindInput>$(MSBuildThisFileDirectory)Styles/app.css</TailwindInput>
+    <TailwindOutput>$(MSBuildThisFileDirectory)wwwroot/css/app.css</TailwindOutput>
+    <!--Evaluated together with the wwwroot glob: tells whether the SDK has already picked the file up as Content.-->
+    <TailwindOutputGlobbed Condition="Exists('$(TailwindOutput)')">true</TailwindOutputGlobbed>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$(TailwindArchitecture)' == 'X64'">
+    <TailwindAsset>tailwindcss-windows-x64.exe</TailwindAsset>
+    <TailwindSha256>2803583268c53f4713e89943e211081fddb186c0a4a7d07b5c342c6ae853ec95</TailwindSha256>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux')) And '$(TailwindArchitecture)' == 'X64'">
+    <TailwindAsset>tailwindcss-linux-x64</TailwindAsset>
+    <TailwindSha256>e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc</TailwindSha256>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux')) And '$(TailwindArchitecture)' == 'Arm64'">
+    <TailwindAsset>tailwindcss-linux-arm64</TailwindAsset>
+    <TailwindSha256>ffcd0d21dbd7c605dc12743ff0c0b47debc963c86b399674084c1c8f2c96ecad</TailwindSha256>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$(TailwindArchitecture)' == 'X64'">
+    <TailwindAsset>tailwindcss-macos-x64</TailwindAsset>
+    <TailwindSha256>a63702686a3ed048b3135d84a73be49ea9d47f880c9b20e54b3ef60934ad8cdf</TailwindSha256>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$(TailwindArchitecture)' == 'Arm64'">
+    <TailwindAsset>tailwindcss-macos-arm64</TailwindAsset>
+    <TailwindSha256>f3f4f5d1727e2b693b8f1c9a1492b5dd87008c86ea286bee1589cb458e6235fc</TailwindSha256>
+  </PropertyGroup>
+  <PropertyGroup>
+    <TailwindExecutable>$(TailwindDirectory)$(TailwindAsset)</TailwindExecutable>
+  </PropertyGroup>
+
+  <Target Name="DownloadTailwind" Condition="!Exists('$(TailwindExecutable)')">
+    <Error Condition="'$(TailwindAsset)' == ''" Text="Tailwind CSS standalone CLI has no build for this platform ($(TailwindArchitecture))." />
+    <!--Downloaded into a staging folder and moved only after the hash matches, so a broken download is never reused.-->
+    <DownloadFile SourceUrl="https://github.com/tailwindlabs/tailwindcss/releases/download/v$(TailwindVersion)/$(TailwindAsset)" DestinationFolder="$(TailwindDirectory)download/" />
+    <VerifyFileHash File="$(TailwindDirectory)download/$(TailwindAsset)" Hash="$(TailwindSha256)" Algorithm="SHA256" />
+    <Exec Command="chmod +x &quot;$(TailwindDirectory)download/$(TailwindAsset)&quot;" Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
+    <Move SourceFiles="$(TailwindDirectory)download/$(TailwindAsset)" DestinationFolder="$(TailwindDirectory)" />
+  </Target>
+
+  <Target Name="BuildTailwindCss" BeforeTargets="BeforeBuild" DependsOnTargets="DownloadTailwind">
+    <Exec Command="&quot;$(TailwindExecutable)&quot; -i &quot;$(TailwindInput)&quot; -o &quot;$(TailwindOutput)&quot; --minify" WorkingDirectory="$(MSBuildThisFileDirectory)" />
+    <!--On a clean checkout the file did not exist when wwwroot was globbed, so it is added here once.-->
+    <ItemGroup Condition="'$(TailwindOutputGlobbed)' != 'true'">
+      <Content Include="wwwroot/css/app.css" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="WatchTailwindCss" DependsOnTargets="DownloadTailwind">
+    <Exec Command="&quot;$(TailwindExecutable)&quot; -i &quot;$(TailwindInput)&quot; -o &quot;$(TailwindOutput)&quot; --watch=always" WorkingDirectory="$(MSBuildThisFileDirectory)" />
+  </Target>
+</Project>

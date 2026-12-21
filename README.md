@@ -26,6 +26,12 @@ API застосовує міграції під час запуску.
 
 Потрібні .NET SDK 10 або новіший і Docker.
 
+Стилі frontend — Tailwind CSS через standalone CLI, Node.js не потрібен. Перша збірка завантажує CLI для поточної платформи (≈100 МБ) у `.tools/` і перевіряє його SHA-256. Вхідний файл — `src/NightPlanner.Web/Styles/app.css`; `wwwroot/css/app.css` генерується під час `dotnet build` і в git не зберігається. Під час роботи над розміткою зручно тримати запущеним спостереження за змінами:
+
+```powershell
+dotnet msbuild src/NightPlanner.Web -t:WatchTailwindCss
+```
+
 ```powershell
 dotnet build NightPlanner.slnx
 dotnet test --solution NightPlanner.slnx
