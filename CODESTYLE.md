@@ -2,6 +2,8 @@
 
 Стиль коду для C#, ASP.NET Core, Blazor і тестів. Документ не залежить від конкретного проєкту: правила, специфічні для проєкту (архітектура, бібліотеки, структура папок), описуються окремо, наприклад у `CLAUDE.md` або `README.md`.
 
+Цю незалежність зберігаємо, коли документ змінюється. Сюди не потрапляють назви проєкту, його типів і констант, команди з назвою рішення, назви агентів чи скриптів, перелік бібліотек проєкту. Приклади пишемо на нейтральному домені (замовлення, клієнти, товари). Якщо правило має проєктну частину, загальне правило лишається тут, а проєктні подробиці записуємо в документації проєкту з посиланням на ідентифікатор правила.
+
 ## Як читати
 
 - Кожне правило має ідентифікатор (`FMT-1`, `LAM-3`…), на який можна посилатися в рев'ю.
@@ -14,9 +16,12 @@
 
 Стосується і людей, і AI-асистентів.
 
-1. Код пишемо одразу за цим документом, а не форматуємо потім.
-2. Коли зміну завершено, вона збирається й проходить тести, робимо окремий прохід по стилю: переглядаємо весь diff за правилами з позначкою **[рев'ю]**, бо аналізатор їх не ловить, і виправляємо порушення.
-3. Якщо прохід змінив щось, крім пробілів і порожніх рядків, ще раз запускаємо збірку, перевірку аналізаторів і тести.
+Написання коду й прохід по стилю — дві окремі операції. Під час написання увага на поведінці, а не на оформленні.
+
+1. Під час написання дотримуємося лише **правил структури**: їх дорого виправляти потім, бо вони змінюють розкладку файлів, сигнатури чи поведінку. Це FMT-1, FMT-3, TYP-2, TYP-5, TYP-6, ASY-1, ASY-2, DAT-1, DAT-2, LOG-3 і TST-1…TST-5.
+2. Коли зміна збирається й проходить тести, робимо окремий прохід по стилю: `dotnet format`, а потім перегляд diff за правилами з позначкою **[рев'ю]**, бо аналізатор їх не ловить. Прохід змінює лише оформлення, не поведінку. Найкраще його робить окремий рецензент зі свіжим поглядом (для AI-асистента — окремий агент), а не автор коду.
+3. Після проходу ще раз запускаємо збірку, перевірку аналізаторів і тести.
+4. Правило, яке може перевірити аналізатор, переводимо в `.editorconfig` і позначаємо **[збірка: ID]**: що перевіряє збірка, про те не мусять пам'ятати ні автор, ні рецензент.
 
 ## Зміст
 
@@ -365,7 +370,7 @@
   //не так
   Money price = new Money(Amount: 10m, Currency: "UAH");
   ```
-- **VAR-3.** Колекції створюємо через collection expressions: `private readonly List<Order> orders = [];`, `[a, b]`.
+- **VAR-3.** Колекції створюємо через collection expressions: `private readonly List<Order> orders = [];`, `[a, b]`. [збірка: IDE0028, IDE0300, IDE0301, IDE0303]
 
 ## 7. Аргументи (ARG)
 
@@ -562,7 +567,7 @@
 
 ## 11. Типи (TYP)
 
-- **TYP-1.** Класи за замовчуванням `sealed`.
+- **TYP-1.** Класи за замовчуванням `sealed`. [збірка: CA1852 — лише для `internal`; `public` — рев'ю]
 - **TYP-2.** Видимість мінімальна: реалізації `internal`, назовні виставляються інтерфейси й extension-методи реєстрації.
 - **TYP-3.** Модифікатор доступу пишемо завжди, зокрема для членів інтерфейсу. [збірка: IDE0040]
 - **TYP-4.** Члени інтерфейсу мають усі модифікатори явно: `public abstract` для члена без реалізації, `virtual` — з реалізацією за замовчуванням, `static abstract`/`static virtual` — для статичного, `sealed` — для закритого. [рев'ю, крім доступу]
@@ -589,14 +594,14 @@
       public string Code { get; } = code;
   }
 
-  public sealed class Site(string name)
+  public sealed class Customer(string name)
   {
       #region Static
       private static string RequireName(string name)
       {
           if(string.IsNullOrWhiteSpace(name))
           {
-              throw new DomainException("site_name_required", "Site name is required.");
+              throw new DomainException("customer_name_required", "Customer name is required.");
           }
           return name.Trim();
       }
@@ -882,8 +887,10 @@
 | LAY-3 | `csharp_space_after_keywords_in_control_flow_statements = false` |
 | VAR-1 | `csharp_style_var_for_built_in_types = false`, `csharp_style_var_when_type_is_apparent = true`, `csharp_style_var_elsewhere = false`, IDE0008 — warning |
 | VAR-2 | `csharp_style_implicit_object_creation_when_type_is_apparent = true`, IDE0090 — warning |
+| VAR-3 | `dotnet_style_prefer_collection_expression = when_types_exactly_match`, IDE0028, IDE0300, IDE0301, IDE0303 — warning; IDE0305 — none, бо `[.. query]` замість `.ToList()` читається гірше |
 | MEM-1 | `csharp_style_expression_bodied_methods/constructors/operators/local_functions = false`, IDE0021–IDE0024, IDE0061 — warning |
 | MEM-3 | `csharp_style_expression_bodied_properties/indexers = false`, IDE0025, IDE0026 — warning |
+| TYP-1 | CA1852 — warning (лише `internal` типи) |
 | TYP-3 | `dotnet_style_require_accessibility_modifiers = always`, IDE0040 — warning |
 | TYP-5 | `csharp_style_prefer_primary_constructors = true`, IDE0290 — warning |
 | ASY-3 | CA2007 — none |
