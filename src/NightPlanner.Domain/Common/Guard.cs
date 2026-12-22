@@ -5,6 +5,18 @@ namespace NightPlanner.Domain.Common;
 
 internal static class Guard
 {
+    private static string? FindUtcMinuteError(DateTimeOffset value)
+    {
+        if(value.Offset != TimeSpan.Zero)
+        {
+            return ErrorCodes.TimeNotUtc;
+        }
+        return value.Ticks % TimeSpan.TicksPerMinute != 0 ? ErrorCodes.TimeNotWholeMinute : null;
+    }
+    private static bool IsEmpty(DateTimeOffset start, DateTimeOffset end)
+    {
+        return end <= start;
+    }
     public static string NotBlank(string value, string code, string name)
     {
         if(string.IsNullOrWhiteSpace(value))
@@ -59,22 +71,24 @@ internal static class Guard
         }
         return value;
     }
+    public static string? FindIntervalError(DateTimeOffset start, DateTimeOffset end)
+    {
+        string? timeError = FindUtcMinuteError(start) ?? FindUtcMinuteError(end);
+        return timeError ?? (IsEmpty(start, end) ? ErrorCodes.IntervalEmpty : null);
+    }
     public static DateTimeOffset UtcMinute(DateTimeOffset value, string name)
     {
-        if(value.Offset != TimeSpan.Zero)
+        return FindUtcMinuteError(value) switch
         {
-            throw new DomainException(ErrorCodes.TimeNotUtc, $"{name} must be in UTC.");
-        }
-        if(value.Ticks % TimeSpan.TicksPerMinute != 0)
-        {
-            throw new DomainException(ErrorCodes.TimeNotWholeMinute, $"{name} must be a whole minute.");
-        }
-        return value;
+            null => value,
+            ErrorCodes.TimeNotUtc => throw new DomainException(ErrorCodes.TimeNotUtc, $"{name} must be in UTC."),
+            string code => throw new DomainException(code, $"{name} must be a whole minute."),
+        };
     }
     public static DateTimeOffset IntervalEnd(DateTimeOffset start, DateTimeOffset end)
     {
         UtcMinute(end, nameof(end));
-        if(end <= start)
+        if(IsEmpty(start, end))
         {
             throw new DomainException(ErrorCodes.IntervalEmpty, "Interval end must be after its start.");
         }
