@@ -23,6 +23,7 @@ public sealed class ErrorContractTests(ApiFactory thisFactory)
     [Arguments("/api/plans/{planId}/publish", "post", "200,403,404,409,422")]
     [Arguments("/api/plans/{planId}/assignments", "patch", "200,403,404,409,422")]
     [Arguments("/api/sites/{siteId}/nights/{date}/plan", "get", "200,404")]
+    [Arguments("/api/schedule-imports/validate", "post", "200,400,403,413,422")]
     public async Task Document_ListsEveryResponse(string path, string method, string expected, CancellationToken cancellationToken)
     {
         //Arrange
