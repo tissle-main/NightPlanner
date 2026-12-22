@@ -50,8 +50,11 @@ internal static class BrowsePlansEndpoints
         {
             policy.RequireRole(Roles.Planner);
         });
+        group.ProducesProblem(StatusCodes.Status403Forbidden);
+        group.ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/", GetPlanAsync);
-        group.MapGet("/unscheduled", GetUnscheduledAsync);
+        RouteHandlerBuilder unscheduled = group.MapGet("/unscheduled", GetUnscheduledAsync);
+        unscheduled.ProducesProblem(StatusCodes.Status422UnprocessableEntity);
         return app;
     }
 }

@@ -44,7 +44,8 @@ internal static class TelescopesEndpoints
     {
         RouteGroupBuilder group = app.MapGroup("/api/telescopes").WithTags("Telescopes");
         group.MapGet("/", GetTelescopesAsync);
-        group.MapGet("/{id:int}", GetTelescopeAsync);
+        RouteHandlerBuilder single = group.MapGet("/{id:int}", GetTelescopeAsync);
+        single.ProducesProblem(StatusCodes.Status404NotFound);
         return app;
     }
 }

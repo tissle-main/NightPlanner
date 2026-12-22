@@ -42,7 +42,8 @@ internal static class InstrumentsEndpoints
     {
         RouteGroupBuilder group = app.MapGroup("/api/instruments").WithTags("Instruments");
         group.MapGet("/", GetInstrumentsAsync);
-        group.MapGet("/{id:int}", GetInstrumentAsync);
+        RouteHandlerBuilder single = group.MapGet("/{id:int}", GetInstrumentAsync);
+        single.ProducesProblem(StatusCodes.Status404NotFound);
         return app;
     }
 }

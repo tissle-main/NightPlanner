@@ -41,7 +41,8 @@ internal sealed partial class AuthEndpoints
         }
         RouteGroupBuilder group = app.MapGroup("/api/auth").WithTags("Auth").AllowAnonymous();
         group.MapGet("/demo-users", GetDemoUsers);
-        group.MapPost("/token", CreateToken);
+        RouteHandlerBuilder token = group.MapPost("/token", CreateToken);
+        token.ProducesProblem(StatusCodes.Status422UnprocessableEntity);
         return app;
     }
     #endregion
