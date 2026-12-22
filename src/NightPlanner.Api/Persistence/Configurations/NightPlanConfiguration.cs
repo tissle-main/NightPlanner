@@ -19,6 +19,7 @@ internal sealed class NightPlanConfiguration : IEntityTypeConfiguration<NightPla
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
+        builder.Property(p => p.Strategy).HasMaxLength(NightPlan.StrategyMaxLength);
         builder.HasOne<Night>().WithMany().HasForeignKey(p => p.NightId).OnDelete(DeleteBehavior.Restrict);
 
         //A night belongs to one site, so this is "at most one published plan per (site, night)".

@@ -1,0 +1,119 @@
+using Microsoft.EntityFrameworkCore;
+using NightPlanner.Domain.Nights;
+using NightPlanner.Domain.ObservationBlocks;
+using NightPlanner.Domain.Programs;
+using NightPlanner.Domain.Sites;
+using NightPlanner.Domain.Targets;
+using NightPlanner.Domain.Weather;
+using NightPlanner.Planning.Snapshots;
+
+namespace NightPlanner.Api.Persistence;
+
+internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
+{
+    private async Task<List<PlanningTelescope>> LoadTelescopesAsync(Night night, CancellationToken cancellationToken)
+    {
+        int[] instrumentIds = night.Installations.Select(i => i.InstrumentId).ToArray();
+        IQueryable<PlanningInstrument> installed = thisDb.Instruments.Where(i => instrumentIds.Contains(i.Id)).Select(
+            i => new PlanningInstrument(i.Id, i.Capabilities)
+        );
+        Dictionary<int, PlanningInstrument> instruments = await installed.ToDictionaryAsync(i => i.Id, cancellationToken);
+        IQueryable<Telescope> onSite = thisDb.Telescopes.AsNoTracking().Where(t => t.SiteId == night.SiteId).OrderBy(t => t.Id);
+        List<Telescope> telescopes = await onSite.ToListAsync(cancellationToken);
+        return telescopes.Select(t => new PlanningTelescope(t.Id, t.ChangeOverMinutes, InstalledOn(t.Id))).ToList();
+
+        List<PlanningInstrument> InstalledOn(int telescopeId)
+        {
+            return night.Installations.Where(i => i.TelescopeId == telescopeId).Select(i => instruments[i.InstrumentId]).ToList();
+        }
+    }
+    private async Task<ILookup<int, PlanningDependency>> LoadDependenciesAsync(
+        IQueryable<ObservationBlock> blocks,
+        CancellationToken cancellationToken
+    )
+    {
+        var edges = blocks.SelectMany(
+            collectionSelector: o => o.Dependencies,
+            resultSelector: static (o, d) => new { o.Id, d.PredecessorId, d.LagMinutes }
+        );
+        var withPredecessors = edges.Join(
+            inner: thisDb.ObservationBlocks,
+            outerKeySelector: e => e.PredecessorId,
+            innerKeySelector: p => p.Id,
+            resultSelector: static (e, p) => new { e.Id, e.PredecessorId, e.LagMinutes, p.CompletedAt }
+        );
+        var loaded = await withPredecessors.OrderBy(e => e.Id).ThenBy(e => e.PredecessorId).ToListAsync(cancellationToken);
+        return loaded.ToLookup(e => e.Id, e => new PlanningDependency(e.PredecessorId, e.LagMinutes, e.CompletedAt));
+    }
+    private async Task<List<PlanningBlock>> LoadBlocksAsync(
+        IQueryable<ObservationBlock> blocks,
+        Site site,
+        CancellationToken cancellationToken
+    )
+    {
+        ILookup<int, PlanningDependency> dependencies = await LoadDependenciesAsync(blocks, cancellationToken);
+        var projection = blocks.OrderBy(o => o.Id).Select(o => new
+        {
+            o.Id,
+            o.ProgramId,
+            o.TargetId,
+            o.DurationMinutes,
+            o.RequiredCapabilities,
+            o.MaxCloudCover,
+            o.MaxSeeing,
+            o.EarliestStart,
+            o.LatestStart,
+            o.SubmittedAt,
+            o.Status,
+        });
+        var loaded = await projection.ToListAsync(cancellationToken);
+        return loaded.Select(
+            o => new PlanningBlock(
+                Id: o.Id,
+                ProgramId: o.ProgramId,
+                TargetId: o.TargetId,
+                DurationMinutes: o.DurationMinutes,
+                RequiredCapabilities: o.RequiredCapabilities,
+                MaxCloudCover: o.MaxCloudCover,
+                MaxSeeing: o.MaxSeeing,
+                EarliestStart: o.EarliestStart,
+                LatestStart: o.LatestStart,
+                SubmittedOn: Night.DateOf(site, o.SubmittedAt),
+                Status: o.Status,
+                Dependencies: dependencies[o.Id].ToList()
+            )
+        ).ToList();
+    }
+    public async Task<PlanningSnapshot> LoadCandidatesAsync(Site site, Night night, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        List<PlanningTelescope> telescopes = await LoadTelescopesAsync(night, cancellationToken);
+
+        //Only drops blocks that no installed instrument can take; whether one instrument covers everything is decided by rule I5.
+        List<string> available = telescopes.SelectMany(t => t.InstalledInstruments).SelectMany(i => i.Capabilities).Distinct().ToList();
+        IQueryable<ObservationBlock> candidates = thisDb.ObservationBlocks.AsNoTracking().Where(
+            o => o.Status == ObservationBlockStatus.Pending && o.RequiredCapabilities.All(c => available.Contains(c))
+        );
+        List<PlanningBlock> blocks = await LoadBlocksAsync(candidates, site, cancellationToken);
+
+        int[] programIds = blocks.Select(b => b.ProgramId).Distinct().ToArray();
+        IQueryable<ScienceProgram> programs = thisDb.Programs.AsNoTracking().Where(p => programIds.Contains(p.Id));
+        List<ScienceProgram> loadedPrograms = await programs.ToListAsync(cancellationToken);
+        IQueryable<VisibilityWindow> windows = thisDb.VisibilityWindows.AsNoTracking().Where(w => w.NightId == night.Id);
+
+        //Forecast intervals last an hour, so the one that covers the start of the night begins less than an hour before it.
+        DateTimeOffset forecastFrom = night.Start.AddHours(-1);
+        IQueryable<WeatherForecastHour> weather = thisDb.WeatherForecastHours.AsNoTracking().Where(
+            w => w.SiteId == site.Id && w.Start > forecastFrom && w.Start < night.End
+        );
+        return new PlanningSnapshot(
+            NightDate: night.Date,
+            Night: night.Interval,
+            Now: now,
+            Telescopes: telescopes,
+            Weather: await weather.ToListAsync(cancellationToken),
+            VisibilityWindows: await windows.ToListAsync(cancellationToken),
+            Programs: loadedPrograms.Select(p => new PlanningProgram(p.Id, p.Category, p.RemainingMinutes)).ToList(),
+            Blocks: blocks
+        );
+    }
+}

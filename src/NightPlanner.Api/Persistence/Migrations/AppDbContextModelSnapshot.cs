@@ -22,6 +22,31 @@ namespace NightPlanner.Api.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("NightPlanner.Api.Persistence.UnscheduledPlanBlock", b =>
+                {
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_id");
+
+                    b.Property<int>("ObservationBlockId")
+                        .HasColumnType("integer")
+                        .HasColumnName("observation_block_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("PlanId", "ObservationBlockId")
+                        .HasName("pk_unscheduled_plan_blocks");
+
+                    b.HasIndex("ObservationBlockId")
+                        .HasDatabaseName("ix_unscheduled_plan_blocks_observation_block_id");
+
+                    b.ToTable("unscheduled_plan_blocks", (string)null);
+                });
+
             modelBuilder.Entity("NightPlanner.Domain.Nights.Night", b =>
                 {
                     b.Property<int>("Id")
@@ -182,6 +207,11 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("status");
+
+                    b.Property<string>("Strategy")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("strategy");
 
                     b.HasKey("Id")
                         .HasName("pk_night_plans");
@@ -508,6 +538,23 @@ namespace NightPlanner.Api.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_weather_forecast_hours_wind_speed", "wind_speed >= 0");
                         });
+                });
+
+            modelBuilder.Entity("NightPlanner.Api.Persistence.UnscheduledPlanBlock", b =>
+                {
+                    b.HasOne("NightPlanner.Domain.ObservationBlocks.ObservationBlock", null)
+                        .WithMany()
+                        .HasForeignKey("ObservationBlockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_unscheduled_plan_blocks_observation_blocks_observation_bloc");
+
+                    b.HasOne("NightPlanner.Domain.Plans.NightPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_unscheduled_plan_blocks_night_plans_plan_id");
                 });
 
             modelBuilder.Entity("NightPlanner.Domain.Nights.Night", b =>

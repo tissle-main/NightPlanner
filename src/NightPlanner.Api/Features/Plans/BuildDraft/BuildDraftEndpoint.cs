@@ -1,0 +1,70 @@
+using System.Diagnostics;
+using System.Globalization;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using NightPlanner.Api.Features.Sites;
+using NightPlanner.Api.Infrastructure.Errors;
+using NightPlanner.Api.Infrastructure.Security;
+using NightPlanner.Api.Persistence;
+using NightPlanner.Domain.Nights;
+using NightPlanner.Domain.Plans;
+using NightPlanner.Domain.Sites;
+using NightPlanner.Planning.Strategies;
+
+namespace NightPlanner.Api.Features.Plans.BuildDraft;
+
+internal static class BuildDraftEndpoint
+{
+    private static async Task<Results<Created<PlanResponse>, ProblemHttpResult>> BuildAsync(
+        int siteId,
+        DateOnly date,
+        AppDbContext db,
+        BuildDraftHandler handler,
+        PlanReader reader,
+        CancellationToken cancellationToken,
+        string strategy = PlanningStrategies.Default
+    )
+    {
+        if(!PlanningStrategies.Names.Contains(strategy))
+        {
+            return ProblemResults.Invalid(PlanCodes.StrategyUnknown, $"Strategy must be one of: {string.Join(", ", PlanningStrategies.Names)}.");
+        }
+        Site? site = await db.Sites.AsNoTracking().SingleOrDefaultAsync(s => s.Id == siteId, cancellationToken);
+        if(site is null)
+        {
+            return ProblemResults.NotFound(SitesEndpoints.SiteNotFoundCode, "Site", siteId);
+        }
+        IQueryable<Night> requested = db.Nights.AsNoTracking().Where(n => n.SiteId == siteId && n.Date == date);
+        Night? night = await requested.SingleOrDefaultAsync(cancellationToken);
+        if(night is null)
+        {
+            return ProblemResults.NotFound(PlanCodes.NightNotFound, "Night", date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
+        if(await db.NightPlans.AnyAsync(p => p.NightId == night.Id && p.Status == NightPlanStatus.Published, cancellationToken))
+        {
+            return ProblemResults.Conflict(
+                code: PlanCodes.NightAlreadyPublished,
+                detail: "The night already has a published plan, so a draft could not be published."
+            );
+        }
+        BuiltDraft draft = await handler.HandleAsync(site, night, strategy, cancellationToken);
+        PlanResponse? saved = await reader.ReadAsync(draft.PlanId, cancellationToken);
+        PlanResponse stored = saved ?? throw new UnreachableException("The saved draft is missing.");
+        PlanResponse plan = stored with
+        {
+            ElapsedMs = (long)draft.Elapsed.TotalMilliseconds,
+        };
+        return TypedResults.Created($"/api/plans/{draft.PlanId}", plan);
+    }
+
+    public static IEndpointRouteBuilder MapBuildDraft(this IEndpointRouteBuilder app)
+    {
+        RouteHandlerBuilder endpoint = app.MapPost("/api/sites/{siteId:int}/nights/{date}/plans", BuildAsync);
+        endpoint.WithTags("Plans");
+        endpoint.RequireAuthorization(policy =>
+        {
+            policy.RequireRole(Roles.Planner);
+        });
+        return app;
+    }
+}

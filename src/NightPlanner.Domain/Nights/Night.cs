@@ -1,3 +1,4 @@
+using System.Globalization;
 using NightPlanner.Domain.Common;
 using NightPlanner.Domain.Sites;
 
@@ -72,6 +73,17 @@ public sealed class Night
             );
         }
         this.installations.Add(new InstrumentInstallation(telescope.Id, instrument.Id));
+    }
+    public void RequireNotEnded(DateTimeOffset now)
+    {
+        if(now >= End)
+        {
+            throw new DomainException(
+                code: ErrorCodes.NightEnded,
+                message: string.Create(CultureInfo.InvariantCulture, $"The night of {Date:yyyy-MM-dd} at site {SiteId} has already ended."),
+                kind: DomainErrorKind.Conflict
+            );
+        }
     }
     public bool IsInstalled(int instrumentId)
     {

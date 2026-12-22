@@ -164,5 +164,29 @@ public sealed class NightTests
         //Assert
         await Assert.That(exception.Code).IsEqualTo(ErrorCodes.TelescopeOtherSite);
     }
+
+    [Test]
+    [Arguments(-1, false)]
+    [Arguments(0, true)]
+    [Arguments(1, true)]
+    public async Task RequireNotEnded_Throws_FromEndOfNight(int minutesAfterEnd, bool ended)
+    {
+        //Arrange
+        Night night = CreateNight();
+        DomainException? exception = null;
+
+        //Act
+        try
+        {
+            night.RequireNotEnded(night.End.AddMinutes(minutesAfterEnd));
+        }
+        catch(DomainException caught)
+        {
+            exception = caught;
+        }
+
+        //Assert
+        await Assert.That(exception?.Code).IsEqualTo(ended ? ErrorCodes.NightEnded : null);
+    }
     #endregion
 }
