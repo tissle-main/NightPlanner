@@ -160,7 +160,7 @@ internal static class WorkloadGenerator
 
         void Depend(ObservationBlock block, params ObservationBlock[] predecessors)
         {
-            block.ReplaceDependencies(predecessors.Select(p => new Dependency(p.Id, random.Between(0, 60))));
+            block.ReplaceDependencies(predecessors.Select(p => new Predecessor(p, random.Between(0, 60))));
         }
     }
     public static Workload Generate(

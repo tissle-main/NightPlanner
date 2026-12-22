@@ -2,8 +2,11 @@ namespace NightPlanner.Domain.Common;
 
 public static class ErrorCodes
 {
+    public const string DependencyCycle = "dependency_cycle";
     public const string DependencyDuplicate = "dependency_duplicate";
     public const string DependencyLagInvalid = "dependency_lag_invalid";
+    public const string DependencyOtherProgram = "dependency_other_program";
+    public const string DependencyPredecessorUnavailable = "dependency_predecessor_unavailable";
     public const string DependencySelf = "dependency_self";
     public const string ForecastCloudCoverInvalid = "forecast_cloud_cover_invalid";
     public const string ForecastHourMismatch = "forecast_hour_mismatch";
@@ -24,6 +27,7 @@ public static class ErrorCodes
     public const string ObInvalidTransition = "ob_invalid_transition";
     public const string ObMaxCloudCoverInvalid = "ob_max_cloud_cover_invalid";
     public const string ObMaxSeeingInvalid = "ob_max_seeing_invalid";
+    public const string ObNoCapableInstrument = "ob_no_capable_instrument";
     public const string ObProgramMismatch = "ob_program_mismatch";
     public const string ObReturnReasonInvalid = "ob_return_reason_invalid";
     public const string ObStartWindowIncomplete = "ob_start_window_incomplete";

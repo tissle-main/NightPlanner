@@ -1,6 +1,7 @@
 using System.Globalization;
 using NightPlanner.Domain.Common;
 using NightPlanner.Domain.Programs;
+using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Domain.ObservationBlocks;
 
@@ -108,6 +109,41 @@ public sealed class ObservationBlock(
             throw new DomainException(ErrorCodes.ObProgramMismatch, $"Observation block {Id} belongs to program {ProgramId}, not {program.Id}.");
         }
     }
+    private void RequireEligible(ObservationBlock predecessor)
+    {
+        if(IsSelf())
+        {
+            throw new DomainException(ErrorCodes.DependencySelf, $"Observation block {Id} cannot depend on itself.");
+        }
+        if(predecessor.ProgramId != ProgramId)
+        {
+            throw new DomainException(ErrorCodes.DependencyOtherProgram, $"Predecessor {predecessor.Id} belongs to another program.");
+        }
+        if(IsUnavailable(predecessor.Status))
+        {
+            throw new DomainException(
+                code: ErrorCodes.DependencyPredecessorUnavailable,
+                message: $"Predecessor {predecessor.Id} is {predecessor.Status} and will never be completed."
+            );
+        }
+        if(predecessor.Id == 0)
+        {
+            throw new InvalidOperationException("A predecessor must have an identifier before it can be referenced.");
+        }
+
+        bool IsSelf()
+        {
+            return ReferenceEquals(predecessor, this) || (Id != 0 && predecessor.Id == Id);
+        }
+
+        static bool IsUnavailable(ObservationBlockStatus status)
+        {
+            return status is ObservationBlockStatus.Withdrawn
+                or ObservationBlockStatus.Cancelled
+                or ObservationBlockStatus.Abandoned
+                or ObservationBlockStatus.Missed;
+        }
+    }
     private void ReleaseIfScheduled(ScienceProgram program)
     {
         if(Status == ObservationBlockStatus.Scheduled)
@@ -116,28 +152,43 @@ public sealed class ObservationBlock(
         }
     }
 
-    public void ReplaceDependencies(IEnumerable<Dependency> newDependencies)
+    public void RequireCoveredBy(IEnumerable<Instrument> instruments)
+    {
+        if(!instruments.Any(IsCovering))
+        {
+            throw new DomainException(
+                code: ErrorCodes.ObNoCapableInstrument,
+                message: $"No instrument covers the requirements: {string.Join(", ", RequiredCapabilities)}."
+            );
+        }
+
+        bool IsCovering(Instrument instrument)
+        {
+            return instrument.Covers(RequiredCapabilities);
+        }
+    }
+    public void ReplaceDependencies(IEnumerable<Predecessor> predecessors)
     {
         RequireStatus("change dependencies of", ObservationBlockStatus.Pending);
-        List<Dependency> replacement = newDependencies.ToList();
+        List<Dependency> replacement = [];
         HashSet<int> predecessorIds = [];
-        foreach(Dependency dependency in replacement)
+        foreach(Predecessor predecessor in predecessors)
         {
-            if(IsSelf(dependency))
+            RequireEligible(predecessor.Block);
+            int predecessorId = predecessor.Block.Id;
+            if(!predecessorIds.Add(predecessorId))
             {
-                throw new DomainException(ErrorCodes.DependencySelf, $"Observation block {Id} cannot depend on itself.");
+                throw new DomainException(ErrorCodes.DependencyDuplicate, $"Predecessor {predecessorId} is listed more than once.");
             }
-            if(!predecessorIds.Add(dependency.PredecessorId))
-            {
-                throw new DomainException(ErrorCodes.DependencyDuplicate, $"Predecessor {dependency.PredecessorId} is listed more than once.");
-            }
+            replacement.Add(FindUnchanged(predecessorId, predecessor.LagMinutes) ?? new Dependency(predecessorId, predecessor.LagMinutes));
         }
         this.dependencies.Clear();
         this.dependencies.AddRange(replacement);
 
-        bool IsSelf(Dependency dependency)
+        //An unchanged dependency keeps its instance, so that the store does not delete and insert the same row.
+        Dependency? FindUnchanged(int predecessorId, int lagMinutes)
         {
-            return Id != 0 && dependency.PredecessorId == Id;
+            return this.dependencies.Find(d => d.PredecessorId == predecessorId && d.LagMinutes == lagMinutes);
         }
     }
     public void Schedule(ScienceProgram program)

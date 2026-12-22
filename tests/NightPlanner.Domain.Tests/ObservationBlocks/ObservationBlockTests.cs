@@ -1,5 +1,6 @@
 using NightPlanner.Domain.Common;
 using NightPlanner.Domain.ObservationBlocks;
+using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Tests.Fakes;
 
 namespace NightPlanner.Domain.Tests.ObservationBlocks;
@@ -26,6 +27,10 @@ public sealed class ObservationBlockTests
             latestStart: latestStart,
             submittedAt: ObservationBlockFactory.SubmittedAt
         );
+    }
+    private static Predecessor After(int id, int lagMinutes)
+    {
+        return new Predecessor(EntityId.Assign(Create(), id), lagMinutes);
     }
     #endregion
 
@@ -158,14 +163,29 @@ public sealed class ObservationBlockTests
     {
         //Arrange
         ObservationBlock block = Create();
-        block.ReplaceDependencies([new Dependency(predecessorId: 7, lagMinutes: 0)]);
+        block.ReplaceDependencies([After(7, lagMinutes: 0)]);
 
         //Act
-        block.ReplaceDependencies([new Dependency(predecessorId: 8, lagMinutes: 30), new Dependency(predecessorId: 9, lagMinutes: 0)]);
+        block.ReplaceDependencies([After(8, lagMinutes: 30), After(9, lagMinutes: 0)]);
         List<int> predecessorIds = block.Dependencies.Select(d => d.PredecessorId).ToList();
 
         //Assert
         await Assert.That(string.Join(',', predecessorIds)).IsEqualTo("8,9");
+    }
+
+    [Test]
+    public async Task ReplaceDependencies_KeepsInstance_WhenDependencyIsUnchanged()
+    {
+        //Arrange
+        ObservationBlock block = Create();
+        block.ReplaceDependencies([After(7, lagMinutes: 5)]);
+        Dependency original = block.Dependencies[0];
+
+        //Act
+        block.ReplaceDependencies([After(7, lagMinutes: 5), After(8, lagMinutes: 0)]);
+
+        //Assert
+        await Assert.That(ReferenceEquals(block.Dependencies[0], original)).IsTrue();
     }
 
     [Test]
@@ -177,7 +197,7 @@ public sealed class ObservationBlockTests
         //Act
         DomainException exception = Assert.Throws<DomainException>(void() =>
         {
-            block.ReplaceDependencies([new Dependency(predecessorId: 8, lagMinutes: 0), new Dependency(predecessorId: 8, lagMinutes: 15)]);
+            block.ReplaceDependencies([After(8, lagMinutes: 0), After(8, lagMinutes: 15)]);
         });
 
         //Assert
@@ -194,12 +214,100 @@ public sealed class ObservationBlockTests
         //Act
         DomainException exception = Assert.Throws<DomainException>(void() =>
         {
-            block.ReplaceDependencies([new Dependency(predecessorId: 7, lagMinutes: 0), new Dependency(predecessorId: 8, lagMinutes: 0)]);
+            block.ReplaceDependencies([After(7, lagMinutes: 0), new Predecessor(block, LagMinutes: 0)]);
         });
 
         //Assert
         await Assert.That(exception.Code).IsEqualTo(ErrorCodes.DependencySelf);
         await Assert.That(block.Dependencies).IsEmpty();
+    }
+
+    [Test]
+    public async Task ReplaceDependencies_Throws_WhenPredecessorBelongsToAnotherProgram()
+    {
+        //Arrange
+        ObservationBlock block = Create();
+        ObservationBlock foreign = EntityId.Assign(ObservationBlockFactory.Create(), 7);
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            block.ReplaceDependencies([new Predecessor(foreign, LagMinutes: 0)]);
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.DependencyOtherProgram);
+    }
+
+    [Test]
+    [Arguments(ObservationBlockStatus.Withdrawn)]
+    [Arguments(ObservationBlockStatus.Cancelled)]
+    [Arguments(ObservationBlockStatus.Abandoned)]
+    public async Task ReplaceDependencies_Throws_WhenPredecessorIsUnavailable(ObservationBlockStatus status)
+    {
+        //Arrange
+        ObservationBlock block = ObservationBlockFactory.Create();
+        ObservationBlock predecessor = ObservationBlockFactory.CreateInStatus(status, ObservationBlockFactory.CreateProgram());
+        EntityId.Assign(predecessor, 7);
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            block.ReplaceDependencies([new Predecessor(predecessor, LagMinutes: 0)]);
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.DependencyPredecessorUnavailable);
+    }
+
+    [Test]
+    [Arguments(ObservationBlockStatus.Pending)]
+    [Arguments(ObservationBlockStatus.Scheduled)]
+    [Arguments(ObservationBlockStatus.InProgress)]
+    [Arguments(ObservationBlockStatus.Completed)]
+    public async Task ReplaceDependencies_AcceptsPredecessorThatCanStillComplete(ObservationBlockStatus status)
+    {
+        //Arrange
+        ObservationBlock block = ObservationBlockFactory.Create();
+        ObservationBlock predecessor = ObservationBlockFactory.CreateInStatus(status, ObservationBlockFactory.CreateProgram());
+        EntityId.Assign(predecessor, 7);
+
+        //Act
+        block.ReplaceDependencies([new Predecessor(predecessor, LagMinutes: 0)]);
+
+        //Assert
+        await Assert.That(block.Dependencies.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task RequireCoveredBy_AcceptsInstrumentWithAllRequirements()
+    {
+        //Arrange
+        ObservationBlock block = ObservationBlockFactory.Create();
+        Instrument[] instruments = [new(1, "IMG", ["imaging"]), new(1, "SPEC", ["spectroscopy", "slit:1.0", "slit:2.0"])];
+
+        //Act //Assert
+        await Assert.That(void() =>
+        {
+            block.RequireCoveredBy(instruments);
+        }).ThrowsNothing();
+    }
+
+    [Test]
+    public async Task RequireCoveredBy_Throws_WhenRequirementsAreSplitBetweenInstruments()
+    {
+        //Arrange
+        ObservationBlock block = ObservationBlockFactory.Create();
+        Instrument[] instruments = [new(1, "SPEC-1", ["spectroscopy"]), new(1, "SPEC-2", ["slit:1.0"])];
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            block.RequireCoveredBy(instruments);
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.ObNoCapableInstrument);
     }
 
     [Test]
