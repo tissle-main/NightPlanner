@@ -43,7 +43,9 @@ internal static class PublishedPlanEndpoint
 
     public static IEndpointRouteBuilder MapPublishedPlan(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/sites/{siteId:int}/nights/{date}/plan", GetAsync).WithTags("Plans");
+        RouteHandlerBuilder endpoint = app.MapGet("/api/sites/{siteId:int}/nights/{date}/plan", GetAsync);
+        endpoint.WithTags("Plans");
+        endpoint.ProducesProblem(StatusCodes.Status404NotFound);
         return app;
     }
 }

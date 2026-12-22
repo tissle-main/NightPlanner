@@ -29,6 +29,10 @@ internal static class ChangeAssignmentsEndpoint
     {
         RouteHandlerBuilder endpoint = app.MapPatch("/api/plans/{planId:guid}/assignments", ChangeAsync);
         endpoint.WithTags("Plans");
+        endpoint.ProducesProblem(StatusCodes.Status403Forbidden);
+        endpoint.ProducesProblem(StatusCodes.Status404NotFound);
+        endpoint.ProducesProblem(StatusCodes.Status409Conflict);
+        endpoint.ProducesProblem(StatusCodes.Status422UnprocessableEntity);
         endpoint.RequireAuthorization(policy =>
         {
             policy.RequireRole(Roles.Planner);
