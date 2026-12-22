@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using NightPlanner.Api.Features.Auth;
 using NightPlanner.Api.Features.Instruments;
 using NightPlanner.Api.Features.ObservationBlocks;
+using NightPlanner.Api.Features.Plans;
 using NightPlanner.Api.Features.Programs;
 using NightPlanner.Api.Features.Sites;
 using NightPlanner.Api.Features.Telescopes;
@@ -19,6 +20,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddErrorHandling();
 builder.Services.AddApiSecurity(builder.Configuration);
 builder.Services.AddObservationBlocks();
+builder.Services.AddPlans();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecurityTransformer>();
@@ -59,6 +61,7 @@ app.MapTelescopesEndpoints();
 app.MapInstrumentsEndpoints();
 app.MapProgramsEndpoints();
 app.MapObservationBlocksEndpoints();
+app.MapPlansEndpoints();
 
 await app.RunAsync();
 return 0;

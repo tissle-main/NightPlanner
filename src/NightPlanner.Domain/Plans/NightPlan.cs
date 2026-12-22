@@ -2,14 +2,25 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Domain.Plans;
 
-public sealed class NightPlan(int nightId, DateTimeOffset createdAt)
+public sealed class NightPlan(int nightId, DateTimeOffset createdAt, string? strategy = null)
 {
+    #region Static
+    public const int StrategyMaxLength = 32;
+
+    private static string? RequireStrategy(string? strategy)
+    {
+        return strategy is null ? null : Guard.Text(strategy, StrategyMaxLength, ErrorCodes.PlanStrategyInvalid, "Strategy");
+    }
+    #endregion
+
+    #region Instance
     private readonly List<Assignment> assignments = [];
 
     public Guid Id { get; internal init; } = Guid.CreateVersion7(createdAt);
     public int NightId { get; private set; } = nightId;
     public NightPlanStatus Status { get; private set; } = NightPlanStatus.Draft;
     public DateTimeOffset CreatedAt { get; private set; } = Guard.UtcMinute(createdAt, nameof(createdAt));
+    public string? Strategy { get; private set; } = RequireStrategy(strategy);
     public DateTimeOffset? PublishedAt { get; private set; }
     public DateTimeOffset? ClosedAt { get; private set; }
     public IReadOnlyList<Assignment> Assignments
@@ -76,4 +87,5 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt)
         ClosedAt = Guard.UtcMinute(closedAt, nameof(closedAt));
         Status = NightPlanStatus.Closed;
     }
+    #endregion
 }

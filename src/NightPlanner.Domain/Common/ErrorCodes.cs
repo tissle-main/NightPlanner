@@ -21,6 +21,7 @@ public static class ErrorCodes
     public const string InstrumentNameInvalid = "instrument_name_invalid";
     public const string InstrumentOtherSite = "instrument_other_site";
     public const string IntervalEmpty = "interval_empty";
+    public const string NightEnded = "night_ended";
     public const string ObCapabilityInvalid = "ob_capability_invalid";
     public const string ObCompletedBeforeStart = "ob_completed_before_start";
     public const string ObDurationInvalid = "ob_duration_invalid";
@@ -36,6 +37,7 @@ public static class ErrorCodes
     public const string PlanClosed = "plan_closed";
     public const string PlanInvalidTransition = "plan_invalid_transition";
     public const string PlanObAlreadyAssigned = "plan_ob_already_assigned";
+    public const string PlanStrategyInvalid = "plan_strategy_invalid";
     public const string ProgramAllocationInvalid = "program_allocation_invalid";
     public const string ProgramCategoryInvalid = "program_category_invalid";
     public const string ProgramNameInvalid = "program_name_invalid";

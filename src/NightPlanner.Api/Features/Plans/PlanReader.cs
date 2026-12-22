@@ -1,0 +1,92 @@
+using Microsoft.EntityFrameworkCore;
+using NightPlanner.Api.Infrastructure.Paging;
+using NightPlanner.Api.Persistence;
+using NightPlanner.Domain.Nights;
+using NightPlanner.Domain.Plans;
+using NightPlanner.Domain.Sites;
+using NightPlanner.Planning.Scoring;
+
+namespace NightPlanner.Api.Features.Plans;
+
+internal sealed class PlanReader(AppDbContext thisDb)
+{
+    private async Task<decimal> CalculateValueAsync(NightPlan plan, Night night, CancellationToken cancellationToken)
+    {
+        int[] blockIds = plan.Assignments.Select(a => a.ObservationBlockId).ToArray();
+        Site site = await thisDb.Sites.AsNoTracking().SingleAsync(s => s.Id == night.SiteId, cancellationToken);
+        var query = thisDb.ObservationBlocks.Where(o => blockIds.Contains(o.Id)).Join(
+            inner: thisDb.Programs,
+            outerKeySelector: o => o.ProgramId,
+            innerKeySelector: p => p.Id,
+            resultSelector: static (o, p) => new { p.Category, o.EarliestStart, o.SubmittedAt, o.DurationMinutes }
+        );
+        var blocks = await query.ToListAsync(cancellationToken);
+        return ObservationScore.PlanValue(blocks.Select(b =>
+        {
+            DateOnly submittedOn = Night.DateOf(site, b.SubmittedAt);
+            return (ObservationScore.Of(b.Category, b.EarliestStart is not null, submittedOn, night.Date), b.DurationMinutes);
+        }));
+    }
+    private async Task<UnscheduledResponse> ReadUnscheduledAsync(Guid planId, CancellationToken cancellationToken)
+    {
+        IQueryable<UnscheduledPlanBlock> unscheduled = thisDb.UnscheduledPlanBlocks.Where(u => u.PlanId == planId);
+        var grouped = unscheduled.GroupBy(u => u.Reason).Select(g => new { Reason = g.Key, Count = g.Count() });
+        var counts = await grouped.OrderBy(c => c.Reason).ToListAsync(cancellationToken);
+        PageResponse<UnscheduledBlockResponse> first = await ReadUnscheduledPageAsync(
+            planId: planId,
+            reason: null,
+            page: 1,
+            pageSize: PageRequest.DefaultPageSize,
+            cancellationToken: cancellationToken
+        );
+        return new UnscheduledResponse(
+            CountsByReason: counts.ToDictionary(c => c.Reason, c => c.Count),
+            Items: first.Items,
+            Page: first.Page,
+            PageSize: first.PageSize,
+            Total: first.Total
+        );
+    }
+    public async Task<PageResponse<UnscheduledBlockResponse>> ReadUnscheduledPageAsync(
+        Guid planId,
+        string? reason,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken
+    )
+    {
+        IQueryable<UnscheduledPlanBlock> unscheduled = thisDb.UnscheduledPlanBlocks.Where(u => u.PlanId == planId);
+        if(reason is not null)
+        {
+            unscheduled = unscheduled.Where(u => u.Reason == reason);
+        }
+        int total = await unscheduled.CountAsync(cancellationToken);
+        IQueryable<UnscheduledPlanBlock> paged = unscheduled.OrderBy(u => u.ObservationBlockId).Skip((page - 1) * pageSize).Take(pageSize);
+        IQueryable<UnscheduledBlockResponse> projection = paged.Select(u => new UnscheduledBlockResponse(u.ObservationBlockId, u.Reason));
+        List<UnscheduledBlockResponse> items = await projection.ToListAsync(cancellationToken);
+        return new PageResponse<UnscheduledBlockResponse>(items, page, pageSize, total);
+    }
+    public async Task<PlanResponse?> ReadAsync(Guid planId, CancellationToken cancellationToken)
+    {
+        NightPlan? plan = await thisDb.NightPlans.AsNoTracking().SingleOrDefaultAsync(p => p.Id == planId, cancellationToken);
+        if(plan is null)
+        {
+            return null;
+        }
+        Night night = await thisDb.Nights.AsNoTracking().SingleAsync(n => n.Id == plan.NightId, cancellationToken);
+        IEnumerable<Assignment> ordered = plan.Assignments.OrderBy(a => a.Start).ThenBy(a => a.TelescopeId).ThenBy(a => a.ObservationBlockId);
+        return new PlanResponse(
+            PlanId: plan.Id,
+            SiteId: night.SiteId,
+            Night: night.Date,
+            Status: plan.Status.ToString(),
+            Strategy: plan.Strategy,
+            PlanValue: decimal.Round(await CalculateValueAsync(plan, night, cancellationToken), 2),
+            Assignments: ordered.Select(
+                a => new PlanAssignmentResponse(a.ObservationBlockId, a.TelescopeId, a.InstrumentId, a.Start, a.End)
+            ).ToList(),
+            Unscheduled: await ReadUnscheduledAsync(planId, cancellationToken),
+            ElapsedMs: null
+        );
+    }
+}

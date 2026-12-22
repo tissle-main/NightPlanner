@@ -52,6 +52,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     {
         get => base.Set<NightPlan>();
     }
+    public DbSet<UnscheduledPlanBlock> UnscheduledPlanBlocks
+    {
+        get => base.Set<UnscheduledPlanBlock>();
+    }
     #endregion
 
     #region Base
