@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using NightPlanner.Web;
+using NightPlanner.Web.Services;
 
 WebAssemblyHostBuilder builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
@@ -15,5 +16,6 @@ builder.Services.AddScoped(_ =>
         BaseAddress = baseAddress,
     };
 });
+builder.Services.AddScoped<DemoSession>();
 
 await builder.Build().RunAsync();

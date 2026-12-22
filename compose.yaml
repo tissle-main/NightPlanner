@@ -25,6 +25,9 @@ services:
     environment:
       ConnectionStrings__Default: Host=db;Port=5432;Database=nightplanner;Username=nightplanner;Password=${POSTGRES_PASSWORD:-nightplanner_dev}
       Database__MigrateOnStartup: "true"
+      #Demo users sign in without a password; without JWT_SIGNING_KEY the key is random.
+      Auth__DemoUsersEnabled: "true"
+      Auth__SigningKey: ${JWT_SIGNING_KEY:-}
     ports:
       - "8080:8080"
     depends_on:

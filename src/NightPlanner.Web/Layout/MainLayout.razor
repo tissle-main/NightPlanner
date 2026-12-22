@@ -1,8 +1,60 @@
 @inherits LayoutComponentBase
+@inject DemoSession Session
 
-<header class="bg-slate-900 px-6 py-3 text-white">
+<header class="flex items-center justify-between bg-slate-900 px-6 py-3 text-white">
   <span class="font-semibold tracking-wide">NightPlanner</span>
+  @if(Session.UserId is not null)
+  {
+    <label class="flex items-center gap-2 text-sm">
+      Користувач
+      <select class="rounded-md bg-slate-800 px-2 py-1" value=@Session.UserId @onchange=@ChangeUserAsync>
+        @foreach(DemoUser user in Session.Users)
+        {
+          <option value=@user.UserId>@user.UserId (@user.Role)</option>
+        }
+      </select>
+    </label>
+  }
 </header>
 <main class="mx-auto max-w-5xl p-6">
-  @Body
+  @if(this.error is not null)
+  {
+    <p class="rounded-md bg-red-50 px-4 py-3 text-red-700">Не вдалося увійти: @this.error</p>
+  }
+  else if(Session.UserId is not null)
+  {
+    <div @key=@Session.UserId>
+      @Body
+    </div>
+  }
 </main>
+
+@code
+{
+    protected override Task OnInitializedAsync()
+    {
+        return RunAsync(Session.StartAsync);
+    }
+}
+
+@code
+{
+    private string? error;
+
+    private async Task RunAsync(Func<Task> signIn)
+    {
+        try
+        {
+            await signIn();
+            this.error = null;
+        }
+        catch(HttpRequestException exception)
+        {
+            this.error = exception.Message;
+        }
+    }
+    private Task ChangeUserAsync(ChangeEventArgs args)
+    {
+        return RunAsync(Task() => Session.SignInAsync(args.Value?.ToString() ?? string.Empty));
+    }
+}

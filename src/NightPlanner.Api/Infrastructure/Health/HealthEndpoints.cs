@@ -5,6 +5,7 @@ namespace NightPlanner.Api.Infrastructure.Health;
 
 internal static class HealthEndpoints
 {
+    public const string BasePath = "/health";
     public const string ReadyTag = "ready";
 
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder app)
@@ -23,8 +24,8 @@ internal static class HealthEndpoints
                 return registration.Tags.Contains(ReadyTag);
             },
         };
-        app.MapHealthChecks("/health/live", liveOptions);
-        app.MapHealthChecks("/health/ready", readyOptions);
+        app.MapHealthChecks(BasePath + "/live", liveOptions).AllowAnonymous();
+        app.MapHealthChecks(BasePath + "/ready", readyOptions).AllowAnonymous();
         return app;
     }
 }

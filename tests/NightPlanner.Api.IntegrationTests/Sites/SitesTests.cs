@@ -22,7 +22,7 @@ public sealed class SitesTests(ApiFactory thisFactory)
     #endregion
 
     #region Instance
-    private readonly HttpClient client = thisFactory.CreateClient();
+    private readonly HttpClient client = thisFactory.CreateAuthenticatedClient();
 
     private async Task<Site> AddSiteAsync(string name, CancellationToken cancellationToken)
     {
