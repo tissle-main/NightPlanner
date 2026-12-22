@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NightPlanner.Api.Features.Instruments;
 using NightPlanner.Api.Features.Programs;
 using NightPlanner.Api.Features.Telescopes;
+using NightPlanner.Api.Infrastructure.Paging;
 using NightPlanner.Api.IntegrationTests.Infrastructure;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.Programs;
@@ -88,7 +89,7 @@ public sealed class ReferenceDataTests(ApiFactory thisFactory)
 
         //Act
         string body = await this.client.GetStringAsync(new Uri($"/api/programs/{program.Id}", UriKind.Relative), cancellationToken);
-        ProgramPageResponse? page = await GetAsync<ProgramPageResponse>("/api/programs?page=1&pageSize=1", cancellationToken);
+        PageResponse<ProgramResponse>? page = await GetAsync<PageResponse<ProgramResponse>>("/api/programs?page=1&pageSize=1", cancellationToken);
         using JsonDocument document = JsonDocument.Parse(body);
 
         //Assert
@@ -103,8 +104,8 @@ public sealed class ReferenceDataTests(ApiFactory thisFactory)
     [Arguments("/api/telescopes/-1", HttpStatusCode.NotFound, TelescopesEndpoints.TelescopeNotFoundCode)]
     [Arguments("/api/instruments/-1", HttpStatusCode.NotFound, InstrumentsEndpoints.InstrumentNotFoundCode)]
     [Arguments("/api/programs/-1", HttpStatusCode.NotFound, ProgramsEndpoints.ProgramNotFoundCode)]
-    [Arguments("/api/programs?page=0", HttpStatusCode.UnprocessableEntity, ProgramsEndpoints.PagingInvalidCode)]
-    [Arguments("/api/programs?pageSize=501", HttpStatusCode.UnprocessableEntity, ProgramsEndpoints.PagingInvalidCode)]
+    [Arguments("/api/programs?page=0", HttpStatusCode.UnprocessableEntity, PageRequest.InvalidCode)]
+    [Arguments("/api/programs?pageSize=501", HttpStatusCode.UnprocessableEntity, PageRequest.InvalidCode)]
     public async Task Get_ReturnsProblemWithCode(string path, HttpStatusCode expectedStatus, string expectedCode, CancellationToken cancellationToken)
     {
         //Act
