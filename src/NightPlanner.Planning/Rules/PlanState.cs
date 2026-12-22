@@ -35,6 +35,14 @@ internal sealed class PlanState(NightConditions conditions)
         ListFor(this.byInstrument, assignment.Slot.InstrumentId).Add(assignment);
         this.programMinutes[assignment.Block.ProgramId] = MinutesOf(assignment.Block.ProgramId) + assignment.Block.DurationMinutes;
     }
+    public void Remove(int blockId)
+    {
+        PlannedAssignment assignment = this.byBlock[blockId];
+        this.byBlock.Remove(blockId);
+        this.byTelescope[assignment.Slot.TelescopeId].Remove(assignment);
+        this.byInstrument[assignment.Slot.InstrumentId].Remove(assignment);
+        this.programMinutes[assignment.Block.ProgramId] -= assignment.Block.DurationMinutes;
+    }
     public PlannedAssignment? Find(int blockId)
     {
         return this.byBlock.GetValueOrDefault(blockId);

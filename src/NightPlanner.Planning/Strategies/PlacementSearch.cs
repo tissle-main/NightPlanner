@@ -7,7 +7,7 @@ internal sealed class PlacementSearch(RuleSet thisRules, PlanState thisPlan)
 {
     private readonly Dictionary<int, IReadOnlyList<SlotStarts>> possibleStarts = [];
 
-    private IReadOnlyList<SlotStarts> PossibleStarts(PlanningBlock block)
+    public IReadOnlyList<SlotStarts> PossibleStarts(PlanningBlock block)
     {
         //Weather, visibility and the other conditions do not change while the plan is being filled.
         if(!this.possibleStarts.TryGetValue(block.Id, out IReadOnlyList<SlotStarts>? possible))
@@ -19,6 +19,20 @@ internal sealed class PlacementSearch(RuleSet thisRules, PlanState thisPlan)
             this.possibleStarts.Add(block.Id, possible);
         }
         return possible;
+    }
+    public StartWindows RestrictAlone(PlanningBlock block, InstrumentSlot slot, StartWindows starts)
+    {
+        return thisRules.RestrictAlone(block, slot, thisPlan, starts);
+    }
+    public IReadOnlyList<Separation> SeparationsOf(PlanningBlock block, InstrumentSlot slot)
+    {
+        return thisRules.SeparationsOf(block, slot, thisPlan);
+    }
+    public bool Fits(PlannedAssignment assignment)
+    {
+        //The start has to come from PossibleStarts, so only the rules that depend on the plan are checked.
+        StartWindows start = StartWindows.Of([new StartRange(assignment.Start, assignment.Start)]);
+        return !thisRules.RestrictByPlan(assignment.Block, assignment.Slot, thisPlan, start).IsEmpty;
     }
     public PlannedAssignment? FindEarliest(PlanningBlock block)
     {

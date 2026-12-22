@@ -61,6 +61,10 @@ internal sealed class StartWindows
     {
         return this.ranges.Exists(r => r.First <= excluded.Last && excluded.First <= r.Last);
     }
+    public bool Contains(int start)
+    {
+        return this.ranges.Exists(r => r.Contains(start));
+    }
     public StartWindows Within(int first, int last)
     {
         return Of(this.ranges.Select(r => new StartRange(Math.Max(r.First, first), Math.Min(r.Last, last))));

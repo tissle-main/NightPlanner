@@ -49,6 +49,73 @@ public sealed class NightPlanBuilderTests
     }
 
     [Test]
+    public async Task LocalSearch_ReplacesShortBlock_WithMoreValuableLongOne()
+    {
+        //Arrange: a short block with a higher score comes first and leaves no room for the block that needs the whole night.
+        PlanningBlock urgent = Nights.Block(1, duration: 30) with
+        {
+            SubmittedOn = new DateOnly(2026, 3, 10),
+        };
+        PlanningSnapshot snapshot = Nights.Snapshot(urgent, Nights.Block(2, duration: 480));
+
+        //Act
+        NightPlanDraft baseline = Build(snapshot, "baseline");
+        NightPlanDraft improved = Build(snapshot, "local-search");
+        string baselinePlan = Describe(baseline);
+        string improvedPlan = Describe(improved);
+
+        //Assert
+        await Assert.That(baselinePlan).IsEqualTo("1@1:22:00-22:30 2=NO_FREE_TIME");
+        await Assert.That(improvedPlan).IsEqualTo("2@1:22:00-06:00 1=NO_FREE_TIME");
+    }
+
+    [Test]
+    public async Task LocalSearch_KeepsPredecessor_OfPlannedBlock()
+    {
+        //Arrange: the time-critical block is worth more than the short one, but the dependent block needs its predecessor.
+        PlanningBlock predecessor = Nights.Block(1, duration: 30, program: 2) with
+        {
+            SubmittedOn = new DateOnly(2026, 2, 1),
+        };
+        PlanningDependency afterLag = new(1, LagMinutes: 400, PredecessorCompletedAt: null);
+        PlanningBlock dependent = Nights.Block(2, duration: 30, dependencies: afterLag);
+        PlanningBlock timeCritical = Nights.Block(3) with
+        {
+            EarliestStart = Nights.At(0),
+            LatestStart = Nights.At(0),
+        };
+        PlanningSnapshot full = Nights.Snapshot(predecessor, dependent, timeCritical);
+        PlanningSnapshot snapshot = full with
+        {
+            Programs = full.Programs.Append(new PlanningProgram(2, ProgramCategory.A, RemainingMinutes: 600)).ToList(),
+        };
+        PlanningSnapshot independent = snapshot with
+        {
+            Blocks = [predecessor, timeCritical],
+        };
+
+        //Act
+        NightPlanDraft kept = Build(snapshot, "local-search");
+        NightPlanDraft replaced = Build(independent, "local-search");
+        string keptPlan = Describe(kept);
+        string replacedPlan = Describe(replaced);
+
+        //Assert
+        await Assert.That(keptPlan).IsEqualTo("1@1:22:00-22:30 2@1:05:10-05:40 3=NO_FREE_TIME");
+        await Assert.That(replacedPlan).IsEqualTo("3@1:22:00-23:00 1@1:23:00-23:30");
+    }
+
+    [Test]
+    public void LocalSearch_IsNeverWorseThanBaseline_OnRandomNights()
+    {
+        //Act //Assert
+        RandomNights.Snapshots.Sample(snapshot =>
+        {
+            return Build(snapshot, "local-search").PlanValue >= Build(snapshot, "baseline").PlanValue;
+        }, iter: 5_000);
+    }
+
+    [Test]
     public async Task Build_PlansDependentBlock_AfterPredecessorWithLowerScore()
     {
         //Arrange: the dependent block has a higher score, so it is tried before its predecessor.
