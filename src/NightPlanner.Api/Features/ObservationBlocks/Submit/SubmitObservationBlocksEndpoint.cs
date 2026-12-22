@@ -1,0 +1,69 @@
+using System.Security.Claims;
+using FluentValidation;
+using FluentValidation.Results;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using NightPlanner.Api.Features.Programs;
+using NightPlanner.Api.Infrastructure.Errors;
+using NightPlanner.Api.Infrastructure.Security;
+using NightPlanner.Api.Persistence;
+using NightPlanner.Domain.Programs;
+
+namespace NightPlanner.Api.Features.ObservationBlocks.Submit;
+
+internal static class SubmitObservationBlocksEndpoint
+{
+    private static async Task<Results<Created<SubmitObservationBlocksResponse>, ForbidHttpResult, ProblemHttpResult>> SubmitAsync(
+        int programId,
+        SubmitObservationBlocksRequest request,
+        ClaimsPrincipal user,
+        AppDbContext db,
+        IAuthorizationService authorization,
+        IValidator<SubmitObservationBlocksRequest> validator,
+        SubmitObservationBlocksHandler handler,
+        CancellationToken cancellationToken
+    )
+    {
+        ScienceProgram? program = await db.Programs.AsNoTracking().SingleOrDefaultAsync(p => p.Id == programId, cancellationToken);
+        if(program is null)
+        {
+            return ProblemResults.NotFound(ProgramsEndpoints.ProgramNotFoundCode, "Program", programId);
+        }
+        AuthorizationResult access = await authorization.AuthorizeAsync(user, program, new ProgramOwnerRequirement());
+        if(!access.Succeeded)
+        {
+            return TypedResults.Forbid();
+        }
+        ValidationResult validation = validator.Validate(request);
+        if(!validation.IsValid)
+        {
+            return ProblemResults.ValidationFailed(RequestErrors.From(validation));
+        }
+        IReadOnlyList<NewObservationBlock> items = request.ObservationBlocks!;
+        if(BatchCycle.Find(items) is IReadOnlyList<string> cycle)
+        {
+            return ProblemResults.DependencyCycle(cycle);
+        }
+        SubmissionOutcome outcome = await handler.HandleAsync(programId, items, cancellationToken);
+        if(outcome.Errors.Count > 0)
+        {
+            return ProblemResults.ValidationFailed(outcome.Errors);
+        }
+        return TypedResults.Created(
+            uri: FormattableString.Invariant($"/api/observation-blocks?programId={programId}"),
+            value: new SubmitObservationBlocksResponse(outcome.Submitted)
+        );
+    }
+
+    public static IEndpointRouteBuilder MapSubmitObservationBlocks(this IEndpointRouteBuilder app)
+    {
+        RouteHandlerBuilder endpoint = app.MapPost("/api/programs/{programId:int}/observation-blocks", SubmitAsync);
+        endpoint.WithTags("Observation blocks");
+        endpoint.RequireAuthorization(policy =>
+        {
+            policy.RequireRole(Roles.PrincipalInvestigator);
+        });
+        return app;
+    }
+}

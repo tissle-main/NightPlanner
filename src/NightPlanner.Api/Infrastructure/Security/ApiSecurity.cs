@@ -32,6 +32,7 @@ internal static class ApiSecurity
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
         services.AddSingleton<JwtSigningKey>();
         services.AddSingleton<TokenIssuer>();
+        services.AddSingleton<IAuthorizationHandler, ProgramOwnerHandler>();
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).Configure<JwtSigningKey, TimeProvider>(ConfigureBearer);
         services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());

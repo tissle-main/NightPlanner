@@ -1,0 +1,84 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using NightPlanner.Api.Infrastructure.Errors;
+using NightPlanner.Api.Persistence;
+using NightPlanner.Domain.ObservationBlocks;
+using NightPlanner.Planning.Dependencies;
+
+namespace NightPlanner.Api.Features.ObservationBlocks.ChangeDependencies;
+
+internal sealed partial class ChangeDependenciesHandler(AppDbContext thisDb, ILogger<ChangeDependenciesHandler> thisLogger)
+{
+    #region Static
+    [LoggerMessage(Level = LogLevel.Information, Message = "Changed the dependencies of observation block {ObservationBlockId}")]
+    private static partial void LogChanged(ILogger logger, int observationBlockId);
+    #endregion
+
+    #region Instance
+    private async Task<IReadOnlyList<string>?> FindCycleAsync(
+        int blockId,
+        int programId,
+        int[] predecessorIds,
+        CancellationToken cancellationToken
+    )
+    {
+        //The stored graph is acyclic, so a new cycle has to pass through the changed block.
+        IQueryable<ObservationBlock> blocks = thisDb.ObservationBlocks.AsNoTracking().Where(o => o.ProgramId == programId);
+        var programEdges = blocks.SelectMany(
+            collectionSelector: o => o.Dependencies,
+            resultSelector: static (o, d) => new { o.Id, d.PredecessorId }
+        );
+        var edges = await programEdges.OrderBy(e => e.Id).ThenBy(e => e.PredecessorId).ToListAsync(cancellationToken);
+        Dictionary<int, int[]> predecessors = edges.GroupBy(e => e.Id, e => e.PredecessorId).ToDictionary(g => g.Key, g => g.ToArray());
+        predecessors[blockId] = predecessorIds;
+        IReadOnlyList<int>? cycle = DependencyCycle.Find([blockId], id => predecessors.GetValueOrDefault(id) ?? []);
+        return cycle?.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
+    }
+    public async Task<DependencyChangeOutcome> HandleAsync(
+        int blockId,
+        int programId,
+        IReadOnlyList<RequestedDependency> requested,
+        CancellationToken cancellationToken
+    )
+    {
+        await using IDbContextTransaction transaction = await thisDb.Database.BeginTransactionAsync(cancellationToken);
+        await thisDb.LockProgramAsync(programId, cancellationToken);
+        ObservationBlock block = await thisDb.ObservationBlocks.SingleAsync(o => o.Id == blockId, cancellationToken);
+        int[] predecessorIds = requested.Select(d => d.ObservationBlockId!.Value).ToArray();
+        IQueryable<ObservationBlock> named = thisDb.ObservationBlocks.Where(o => predecessorIds.Contains(o.Id));
+        Dictionary<int, ObservationBlock> found = await named.ToDictionaryAsync(o => o.Id, cancellationToken);
+        List<RequestError> errors = MissingPredecessors(predecessorIds, found);
+        if(errors.Count > 0)
+        {
+            return new DependencyChangeOutcome(errors, Cycle: null);
+        }
+        if(await FindCycleAsync(blockId, programId, predecessorIds, cancellationToken) is IReadOnlyList<string> cycle)
+        {
+            return new DependencyChangeOutcome([], cycle);
+        }
+        block.ReplaceDependencies(requested.Select(d => new Predecessor(found[d.ObservationBlockId!.Value], d.LagMinutes)));
+        await thisDb.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        LogChanged(thisLogger, blockId);
+        return new DependencyChangeOutcome([], Cycle: null);
+
+        static List<RequestError> MissingPredecessors(int[] ids, Dictionary<int, ObservationBlock> found)
+        {
+            List<RequestError> missing = [];
+            for(int i = 0; i < ids.Length; i++)
+            {
+                if(!found.ContainsKey(ids[i]))
+                {
+                    missing.Add(new RequestError(
+                        Path: FormattableString.Invariant($"dependencies[{i}].observationBlockId"),
+                        Code: ObservationBlockCodes.PredecessorNotFound,
+                        Message: FormattableString.Invariant($"Observation block {ids[i]} was not found.")
+                    ));
+                }
+            }
+            return missing;
+        }
+    }
+    #endregion
+}

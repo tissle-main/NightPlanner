@@ -14,9 +14,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncInitializ
     [ClassDataSource<PostgresContainer>(Shared = SharedType.PerTestSession)]
     public required PostgresContainer Postgres { get; init; }
 
-    public HttpClient CreateAuthenticatedClient()
+    public HttpClient CreateAuthenticatedClient(string userId = "test-user", string role = Roles.Planner)
     {
-        AccessToken token = Services.GetRequiredService<TokenIssuer>().Issue("test-user", Roles.Planner);
+        AccessToken token = Services.GetRequiredService<TokenIssuer>().Issue(userId, role);
         HttpClient client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(JwtBearerDefaults.AuthenticationScheme, token.Value);
         return client;
