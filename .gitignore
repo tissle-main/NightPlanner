@@ -215,6 +215,8 @@ DocProject/Help/html
 
 # Click-Once directory
 publish/
+#A feature slice, not a build output
+!src/NightPlanner.Api/Features/**/Publish/
 
 # Publish Web Output
 *.[Pp]ublish.xml

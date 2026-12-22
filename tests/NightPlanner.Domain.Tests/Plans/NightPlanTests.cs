@@ -96,6 +96,59 @@ public sealed class NightPlanTests
     }
 
     [Test]
+    public async Task Move_KeepsAssignmentAndChangesPlace()
+    {
+        //Arrange
+        NightPlan plan = new(nightId: 1, CreatedAt);
+        Assignment assignment = plan.Assign(observationBlockId: 7, telescopeId: 1, instrumentId: 1, Evening, Evening.AddHours(1));
+
+        //Act
+        plan.Move(observationBlockId: 7, telescopeId: 2, instrumentId: 3, Evening.AddHours(2), Evening.AddHours(3));
+        Assignment stored = plan.Assignments.Single();
+
+        //Assert
+        await Assert.That(stored).IsSameReferenceAs(assignment);
+        await Assert.That(assignment.TelescopeId).IsEqualTo(2);
+        await Assert.That(assignment.InstrumentId).IsEqualTo(3);
+        await Assert.That(assignment.Start).IsEqualTo(Evening.AddHours(2));
+        await Assert.That(assignment.End).IsEqualTo(Evening.AddHours(3));
+    }
+
+    [Test]
+    public async Task Move_Throws_WhenBlockIsNotAssigned()
+    {
+        //Arrange
+        NightPlan plan = new(nightId: 1, CreatedAt);
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            plan.Move(observationBlockId: 7, telescopeId: 1, instrumentId: 1, Evening, Evening.AddHours(1));
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.PlanAssignmentNotFound);
+    }
+
+    [Test]
+    public async Task RequirePublished_Throws_ForDraftAndClosedPlan()
+    {
+        //Arrange
+        NightPlan draft = new(nightId: 1, CreatedAt);
+        NightPlan closed = new(nightId: 1, CreatedAt);
+        closed.Publish(CreatedAt);
+        closed.Close(CreatedAt);
+
+        //Act
+        DomainException draftException = Assert.Throws<DomainException>(draft.RequirePublished);
+        DomainException closedException = Assert.Throws<DomainException>(closed.RequirePublished);
+
+        //Assert
+        await Assert.That(draftException.Code).IsEqualTo(ErrorCodes.PlanInvalidTransition);
+        await Assert.That(closedException.Code).IsEqualTo(ErrorCodes.PlanClosed);
+    }
+
+    [Test]
     public async Task Unassign_RemovesAssignmentOfBlock()
     {
         //Arrange

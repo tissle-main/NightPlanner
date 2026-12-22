@@ -46,6 +46,8 @@ internal sealed class RuleSet(IReadOnlyList<IPlanningRule> rules)
     #region Instance
     private readonly List<IPlanningRule> fixedRules = rules.Where(r => !r.DependsOnPlan).ToList();
     private readonly List<IPlanningRule> planRules = rules.Where(r => r.DependsOnPlan).ToList();
+    private readonly List<IPlanningRule> ownPlanRules = rules.Where(r => r.DependsOnPlan && r is not SeparationRule).ToList();
+    private readonly List<SeparationRule> separationRules = rules.OfType<SeparationRule>().ToList();
 
     public IReadOnlyList<IPlanningRule> Rules { get; } = rules;
 
@@ -56,6 +58,15 @@ internal sealed class RuleSet(IReadOnlyList<IPlanningRule> rules)
     public StartWindows RestrictByPlan(PlanningBlock block, InstrumentSlot slot, PlanState plan, StartWindows starts)
     {
         return Restrict(this.planRules, block, slot, plan, starts);
+    }
+    public StartWindows RestrictAlone(PlanningBlock block, InstrumentSlot slot, PlanState plan, StartWindows starts)
+    {
+        //Without the rules on the distance to other assignments: as if every conflicting assignment could be displaced.
+        return Restrict(this.ownPlanRules, block, slot, plan, starts);
+    }
+    public IReadOnlyList<Separation> SeparationsOf(PlanningBlock block, InstrumentSlot slot, PlanState plan)
+    {
+        return this.separationRules.SelectMany(r => r.SeparationsOf(block, slot, plan)).ToList();
     }
     public IReadOnlyList<RuleViolation> Check(PlanState plan)
     {

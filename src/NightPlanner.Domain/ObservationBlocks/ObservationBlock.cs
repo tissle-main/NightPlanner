@@ -198,6 +198,10 @@ public sealed class ObservationBlock(
         program.Reserve(DurationMinutes);
         Status = ObservationBlockStatus.Scheduled;
     }
+    public void RequireNotStarted()
+    {
+        RequireStatus("move", ObservationBlockStatus.Scheduled);
+    }
     public void ReturnToPending(ScienceProgram program, ReturnReason reason)
     {
         RequireStatus("return to pending", ObservationBlockStatus.Scheduled);

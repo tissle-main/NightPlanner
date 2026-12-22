@@ -56,6 +56,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     {
         get => base.Set<UnscheduledPlanBlock>();
     }
+    public DbSet<IdempotencyRecord> IdempotencyRecords
+    {
+        get => base.Set<IdempotencyRecord>();
+    }
     #endregion
 
     #region Base

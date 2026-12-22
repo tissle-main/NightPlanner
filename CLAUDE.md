@@ -67,7 +67,7 @@ src/
 tests/
   NightPlanner.DataGen.Tests/,
   NightPlanner.Domain.Tests/, NightPlanner.Planning.Tests/ (+ архітектурні тести),
-  NightPlanner.Api.IntegrationTests/ (Testcontainers), NightPlanner.Benchmarks/ — з'явиться в M3
+  NightPlanner.Api.IntegrationTests/ (Testcontainers), NightPlanner.Benchmarks/ (BenchmarkDotNet)
 ```
 
 Проєкт додаємо тоді, коли в ньому з'являється перший реальний код, а не «про запас».

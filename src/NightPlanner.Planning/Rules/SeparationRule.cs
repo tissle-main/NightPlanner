@@ -27,6 +27,20 @@ internal abstract class SeparationRule : IPlanningRule
     protected abstract string Description { get; }
     protected abstract IReadOnlyList<PlannedAssignment> Neighbours(InstrumentSlot slot, PlanState plan);
     protected abstract StartRange? ForbiddenStarts(InstrumentSlot slot, int durationMinutes, PlannedAssignment other, NightConditions conditions);
+    public IEnumerable<Separation> SeparationsOf(PlanningBlock block, InstrumentSlot slot, PlanState plan)
+    {
+        foreach(PlannedAssignment other in Neighbours(slot, plan))
+        {
+            if(other.Block.Id == block.Id)
+            {
+                continue;
+            }
+            if(ForbiddenStarts(slot, block.DurationMinutes, other, plan.Conditions) is StartRange forbidden)
+            {
+                yield return new Separation(other, forbidden);
+            }
+        }
+    }
     #endregion
 
     #region IPlanningRule
@@ -43,20 +57,13 @@ internal abstract class SeparationRule : IPlanningRule
 
     public StartWindows Restrict(PlanningBlock block, InstrumentSlot slot, PlanState plan, StartWindows starts)
     {
-        foreach(PlannedAssignment other in Neighbours(slot, plan))
+        foreach(Separation separation in SeparationsOf(block, slot, plan))
         {
             if(starts.IsEmpty)
             {
                 break;
             }
-            if(other.Block.Id == block.Id)
-            {
-                continue;
-            }
-            if(ForbiddenStarts(slot, block.DurationMinutes, other, plan.Conditions) is StartRange forbidden)
-            {
-                starts = starts.Except(forbidden);
-            }
+            starts = starts.Except(separation.Forbidden);
         }
         return starts;
     }

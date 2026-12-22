@@ -1,5 +1,8 @@
 using System.Globalization;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NightPlanner.Api.Features.Plans;
 using NightPlanner.Api.IntegrationTests.Infrastructure;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.Nights;
@@ -76,6 +79,10 @@ internal sealed record PlanScenario(int SiteId, int NightId, int TelescopeId, in
     {
         get => string.Create(CultureInfo.InvariantCulture, $"/api/sites/{SiteId}/nights/{Date}/plans");
     }
+    public string PublishedPlanPath
+    {
+        get => string.Create(CultureInfo.InvariantCulture, $"/api/sites/{SiteId}/nights/{Date}/plan");
+    }
 
     public ObservationBlock Block(int durationMinutes = 60, decimal maxCloudCover = 30m, params Predecessor[] predecessors)
     {
@@ -92,6 +99,20 @@ internal sealed record PlanScenario(int SiteId, int NightId, int TelescopeId, in
         );
         block.ReplaceDependencies(predecessors);
         return block;
+    }
+    public async Task<PlanResponse> BuildDraftAsync(HttpClient client, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await client.PostAsync(new Uri(PlansPath, UriKind.Relative), content: null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        PlanResponse? plan = await response.Content.ReadFromJsonAsync<PlanResponse>(cancellationToken);
+        return plan ?? throw new InvalidOperationException("The draft is empty.");
+    }
+    public async Task<int> ReservedMinutesAsync(ApiFactory factory, CancellationToken cancellationToken)
+    {
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        ScienceProgram program = await db.Programs.AsNoTracking().SingleAsync(p => p.Id == ProgramId, cancellationToken);
+        return program.ReservedMinutes;
     }
     public async Task PublishEmptyPlanAsync(ApiFactory factory, CancellationToken cancellationToken)
     {

@@ -61,19 +61,29 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt, string? str
     public void Unassign(int observationBlockId)
     {
         RequireOpen();
-        int removed = this.assignments.RemoveAll(a => a.ObservationBlockId == observationBlockId);
-        if(removed == 0)
-        {
-            throw new DomainException(
-                code: ErrorCodes.PlanAssignmentNotFound,
-                message: $"Observation block {observationBlockId} is not assigned in plan {Id}.",
-                kind: DomainErrorKind.NotFound
-            );
-        }
+        this.assignments.Remove(AssignmentOf(observationBlockId));
+    }
+    public void Move(int observationBlockId, int telescopeId, int instrumentId, DateTimeOffset start, DateTimeOffset end)
+    {
+        RequireOpen();
+        AssignmentOf(observationBlockId).MoveTo(telescopeId, instrumentId, start, end);
+    }
+    public Assignment AssignmentOf(int observationBlockId)
+    {
+        return this.assignments.Find(a => a.ObservationBlockId == observationBlockId) ?? throw new DomainException(
+            code: ErrorCodes.PlanAssignmentNotFound,
+            message: $"Observation block {observationBlockId} is not assigned in plan {Id}.",
+            kind: DomainErrorKind.NotFound
+        );
     }
     public bool HasAssignmentFor(int observationBlockId)
     {
         return this.assignments.Exists(a => a.ObservationBlockId == observationBlockId);
+    }
+    public void RequirePublished()
+    {
+        RequireOpen();
+        RequireStatus("change", NightPlanStatus.Published);
     }
     public void Publish(DateTimeOffset publishedAt)
     {

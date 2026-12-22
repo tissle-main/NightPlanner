@@ -1,4 +1,8 @@
+using FluentValidation;
 using NightPlanner.Api.Features.Plans.BuildDraft;
+using NightPlanner.Api.Features.Plans.ChangeAssignments;
+using NightPlanner.Api.Features.Plans.Publish;
+using NightPlanner.Api.Infrastructure.Idempotency;
 using NightPlanner.Api.Infrastructure.Observability;
 using NightPlanner.Api.Persistence;
 
@@ -11,13 +15,21 @@ internal static class PlansFeature
         services.AddSingleton<PlanningMetrics>();
         services.AddScoped<PlanningSnapshotLoader>();
         services.AddScoped<PlanReader>();
+        services.AddScoped<PlanOpener>();
+        services.AddScoped<IdempotencyStore>();
         services.AddScoped<BuildDraftHandler>();
+        services.AddScoped<PublishPlanHandler>();
+        services.AddScoped<ChangeAssignmentsHandler>();
+        services.AddSingleton<IValidator<ChangeAssignmentsRequest>, ChangeAssignmentsValidator>();
         return services;
     }
     public static IEndpointRouteBuilder MapPlansEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapBuildDraft();
         app.MapBrowsePlans();
+        app.MapPublishedPlan();
+        app.MapPublishPlan();
+        app.MapChangeAssignments();
         return app;
     }
 }

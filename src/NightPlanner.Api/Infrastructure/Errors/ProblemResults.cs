@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using NightPlanner.Domain.Common;
+using NightPlanner.Planning.Rules;
 
 namespace NightPlanner.Api.Infrastructure.Errors;
 
@@ -9,6 +10,8 @@ internal static class ProblemResults
     public const string ValidationFailedCode = "validation_failed";
     public const string CycleExtension = "cycle";
     public const string ErrorsExtension = "errors";
+    public const string PlanConflictCode = "plan_conflict";
+    public const string ViolationsExtension = "violations";
 
     private static ProblemHttpResult Create(
         int statusCode,
@@ -55,6 +58,19 @@ internal static class ProblemResults
             extensions: new Dictionary<string, object?>
             {
                 [ErrorsExtension] = errors,
+            }
+        );
+    }
+    public static ProblemHttpResult PlanConflict(IReadOnlyList<RuleViolation> violations)
+    {
+        return Create(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "The plan violates the rules",
+            code: PlanConflictCode,
+            detail: "Nothing was changed. See the violations list.",
+            extensions: new Dictionary<string, object?>
+            {
+                [ViolationsExtension] = violations.Select(v => new PlanViolation(v.Rule, v.BlockId, v.ConflictsWith, v.Message)).ToList(),
             }
         );
     }
