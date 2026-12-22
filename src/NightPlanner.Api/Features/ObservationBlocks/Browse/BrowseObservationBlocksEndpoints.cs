@@ -89,8 +89,11 @@ internal static class BrowseObservationBlocksEndpoints
     public static IEndpointRouteBuilder MapBrowseObservationBlocks(this IEndpointRouteBuilder app)
     {
         RouteGroupBuilder group = app.MapGroup("/api/observation-blocks").WithTags("Observation blocks");
-        group.MapGet("/", GetBlocksAsync);
-        group.MapGet("/{id:int}", GetBlockAsync);
+        RouteHandlerBuilder list = group.MapGet("/", GetBlocksAsync);
+        list.ProducesProblem(StatusCodes.Status404NotFound);
+        list.ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+        RouteHandlerBuilder single = group.MapGet("/{id:int}", GetBlockAsync);
+        single.ProducesProblem(StatusCodes.Status404NotFound);
         return app;
     }
 }
