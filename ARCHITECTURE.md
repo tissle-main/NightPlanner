@@ -53,10 +53,14 @@ Api ──► DataGen ──► Domain
 
 ### 3.1. Правила допустимості як незалежні компоненти
 
-Кожне правило I1–I14 — окремий клас у `Planning/Rules`, зареєстрований у `RuleSet`. Правило має дві операції:
+Кожне правило I1–I14 — окремий клас у `Planning/Rules`, зареєстрований у `RuleSet` (I1–I11 — з M3). Правило має дві операції:
 
-- `Restrict` — звужує множину допустимих інтервалів для пари (OB, телескоп). Нею користуються стратегії, щоб не перебирати час похвилинно.
+- `Restrict` — звужує множину допустимих моментів початку (`StartWindows`) для OB, телескопа й інструмента. Нею користуються стратегії, щоб не перебирати час похвилинно.
 - `Check` — перевіряє конкретне призначення в контексті плану й повертає порушення. Нею користуються публікація, ручні зміни, ToO, перепланування, відкат, імпорт і property-based тести.
+
+Умова правила записана один раз: `StartRule.Check` питає, чи переживає початок призначення той самий `Restrict`, а `SeparationRule` (I6, I7, I11) обидві операції будує з одного опису заборонених моментів поруч з іншим призначенням.
+
+Крім пронумерованих правил, набір містить `NotInPastRule`: призначення не може починатися раніше поточного моменту. Специфікація вимагає цього не окремим кодом, а змістом: ніч, що триває, планують від поточного моменту.
 
 Порядок реєстрації задає порядок причин непризначення (`NOT_VISIBLE → … → NO_FREE_TIME`). Набір правил для ToO визначається властивістю правила, а не умовами в коді сценаріїв.
 
@@ -110,6 +114,8 @@ erDiagram
     observation_blocks ||--o{ dependencies : "precedes"
     nights ||--o{ night_plans : "planned by"
     night_plans ||--o{ assignments : contains
+    night_plans ||--o{ unscheduled_plan_blocks : "could not place"
+    observation_blocks ||--o{ unscheduled_plan_blocks : "left out of"
     observation_blocks ||--o{ assignments : "assigned in"
     telescopes ||--o{ assignments : "runs on"
     instruments ||--o{ assignments : uses
@@ -207,6 +213,7 @@ erDiagram
         uuid id PK
         int night_id FK "one Published per night"
         varchar status "Draft, Published, Closed"
+        varchar strategy "null for generated plans"
         timestamptz created_at
         timestamptz published_at
         timestamptz closed_at
@@ -220,7 +227,14 @@ erDiagram
         timestamptz start
         timestamptz end
     }
+    unscheduled_plan_blocks {
+        uuid plan_id PK,FK
+        int observation_block_id PK,FK
+        varchar reason "NOT_VISIBLE ... NO_FREE_TIME"
+    }
 ```
+
+Непризначені OB чернетки зберігаються (≈7 000 рядків через binary COPY), щоб наступні сторінки списку читалися з того самого результату, а не з повторної побудови. `PlanValue` не зберігається: він обчислюється з незмінних властивостей OB тим самим `ObservationScore`, що й під час планування.
 
 Цілісність на рівні БД (вимога розділу 5 специфікації), навіть якщо доменну модель обійти:
 
@@ -233,6 +247,7 @@ erDiagram
 
 ### 3.5. Транзакції й конкурентність (план)
 
+- Побудова чернетки (M3) читає знімок в одній транзакції Repeatable Read: кілька запитів мають бачити той самий стан. Алгоритм працює поза транзакцією, а чернетка записується окремою. Застаріла чернетка нічого не псує: вона не змінює OB і квот, а перед публікацією перевіряється повторно.
 - Подання блоків і зміна залежностей (M2) блокують рядок програми (`SELECT … FOR NO KEY UPDATE`, `Persistence/ProgramLock`): дві зміни, допустимі поодинці, разом можуть утворити цикл. Оптимістичний токен на блоці цього не виявив би, бо кожна зміна пише свій блок. Відкликання з каскадом (M7) має брати те саме блокування.
 - Унікальний частковий індекс `(site_id, night) WHERE status = 'Published'` гарантує одну успішну публікацію з кількох одночасних.
 - Оптимістичне блокування через системний стовпець PostgreSQL `xmin` на `Program` і `NightPlan`. Квоти додатково захищені check-обмеженням `used + reserved <= allocated`.
@@ -283,6 +298,8 @@ erDiagram
 ### 3.10. Логи й correlation ID
 
 Correlation ID — W3C `traceId` поточної `Activity`: якщо клієнт надіслав `traceparent`, використовується його значення. `RequestLoggingMiddleware` стоїть першим у конвеєрі: додає заголовок `X-Correlation-ID` і пише один запис на запит (метод, шлях, статус, тривалість, користувач), також для помилок. Параметри запиту, тіла й токени не логуються; health checks — на рівні Debug. `TraceId` потрапляє в кожен запис через scope, тож код зрізів про нього не знає.
+
+Метрика `nightplanner.planning.duration` (`Infrastructure/Observability/PlanningMetrics`, секунди, тег `strategy`) вимірює лише алгоритмічну частину побудови плану. Експортера ще немає: значення видно через `dotnet-counters`.
 
 ### 3.11. Генератор тестових даних
 
