@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="CsCheck" />
     <PackageReference Include="NetArchTest.Rules" />
     <PackageReference Include="TUnit" />
   </ItemGroup>
