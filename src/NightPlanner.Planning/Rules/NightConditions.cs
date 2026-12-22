@@ -1,0 +1,54 @@
+using NightPlanner.Domain.Targets;
+using NightPlanner.Domain.Weather;
+using NightPlanner.Planning.Scoring;
+using NightPlanner.Planning.Snapshots;
+
+namespace NightPlanner.Planning.Rules;
+
+internal sealed class NightConditions(PlanningSnapshot snapshot)
+{
+    private readonly Dictionary<int, PlanningTelescope> telescopes = snapshot.Telescopes.ToDictionary(t => t.Id);
+    private readonly Dictionary<int, PlanningProgram> programs = snapshot.Programs.ToDictionary(p => p.Id);
+    private readonly ILookup<int, VisibilityWindow> visibility = snapshot.VisibilityWindows.ToLookup(w => w.TargetId);
+
+    public PlanningSnapshot Snapshot { get; } = snapshot;
+    public int NightMinutes { get; } = snapshot.Night.DurationMinutes;
+    public IReadOnlyList<WeatherForecastHour> Weather { get; } = snapshot.Weather.OrderBy(w => w.Start).ToList();
+    public IReadOnlyList<InstrumentSlot> Slots { get; } = snapshot.Telescopes.SelectMany(
+        collectionSelector: t => t.InstalledInstruments,
+        resultSelector: static InstrumentSlot(PlanningTelescope telescope, PlanningInstrument instrument) =>
+        {
+            return new InstrumentSlot(telescope.Id, instrument.Id);
+        }
+    ).OrderBy(s => s.TelescopeId).ThenBy(s => s.InstrumentId).ToList();
+
+    public int MinuteOf(DateTimeOffset time)
+    {
+        //Minutes from the start of the night. A moment inside a minute counts as the next one: nothing can start in the past.
+        return (int)Math.Ceiling((time - Snapshot.Night.Start).TotalMinutes);
+    }
+    public DateTimeOffset TimeOf(int minute)
+    {
+        return Snapshot.Night.Start.AddMinutes(minute);
+    }
+    public PlanningTelescope Telescope(int id)
+    {
+        return this.telescopes[id];
+    }
+    public PlanningProgram Program(int id)
+    {
+        return this.programs[id];
+    }
+    public PlanningInstrument? FindInstalled(InstrumentSlot slot)
+    {
+        return Telescope(slot.TelescopeId).InstalledInstruments.FirstOrDefault(i => i.Id == slot.InstrumentId);
+    }
+    public int ScoreOf(PlanningBlock block)
+    {
+        return ObservationScore.Of(Program(block.ProgramId).Category, block.EarliestStart is not null, block.SubmittedOn, Snapshot.NightDate);
+    }
+    public IEnumerable<VisibilityWindow> VisibilityOf(int targetId)
+    {
+        return this.visibility[targetId];
+    }
+}

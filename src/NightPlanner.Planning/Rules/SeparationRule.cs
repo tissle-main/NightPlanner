@@ -1,0 +1,89 @@
+using System.Globalization;
+using NightPlanner.Planning.Snapshots;
+
+namespace NightPlanner.Planning.Rules;
+
+internal abstract class SeparationRule : IPlanningRule
+{
+    #region Static
+    private static string Interval(PlannedAssignment assignment, NightConditions conditions)
+    {
+        DateTimeOffset start = conditions.TimeOf(assignment.Start);
+        DateTimeOffset end = conditions.TimeOf(assignment.End);
+        return string.Create(CultureInfo.InvariantCulture, $"{start:HH:mm}-{end:HH:mm}");
+    }
+    private static bool IsBefore(PlannedAssignment first, PlannedAssignment second)
+    {
+        return (first.Start, first.Block.Id).CompareTo((second.Start, second.Block.Id)) < 0;
+    }
+    protected static StartRange ClosestStarts(PlannedAssignment other, int durationMinutes, int gapMinutes)
+    {
+        //Starts at which a block of this duration would be closer to the other assignment than the gap.
+        return new StartRange(other.Start - gapMinutes - durationMinutes + 1, other.End + gapMinutes - 1);
+    }
+    #endregion
+
+    #region Instance
+    protected abstract string Description { get; }
+    protected abstract IReadOnlyList<PlannedAssignment> Neighbours(InstrumentSlot slot, PlanState plan);
+    protected abstract StartRange? ForbiddenStarts(InstrumentSlot slot, int durationMinutes, PlannedAssignment other, NightConditions conditions);
+    #endregion
+
+    #region IPlanningRule
+    public abstract string Code { get; }
+    public abstract bool AppliesToTargetOfOpportunity { get; }
+    public string? UnscheduledReason
+    {
+        get => UnscheduledReasons.NoFreeTime;
+    }
+    public bool DependsOnPlan
+    {
+        get => true;
+    }
+
+    public StartWindows Restrict(PlanningBlock block, InstrumentSlot slot, PlanState plan, StartWindows starts)
+    {
+        foreach(PlannedAssignment other in Neighbours(slot, plan))
+        {
+            if(starts.IsEmpty)
+            {
+                break;
+            }
+            if(other.Block.Id == block.Id)
+            {
+                continue;
+            }
+            if(ForbiddenStarts(slot, block.DurationMinutes, other, plan.Conditions) is StartRange forbidden)
+            {
+                starts = starts.Except(forbidden);
+            }
+        }
+        return starts;
+    }
+    public IEnumerable<RuleViolation> Check(PlannedAssignment assignment, PlanState plan)
+    {
+        //A conflicting pair is reported once, by its later assignment.
+        int duration = assignment.End - assignment.Start;
+        foreach(PlannedAssignment other in Neighbours(assignment.Slot, plan))
+        {
+            if(!Conflicts(other))
+            {
+                continue;
+            }
+            string own = Interval(assignment, plan.Conditions);
+            string others = Interval(other, plan.Conditions);
+            string message = $"{Description}: {own} on telescope {assignment.Slot.TelescopeId}, {others} on telescope {other.Slot.TelescopeId}.";
+            yield return new RuleViolation(Code, assignment.Block.Id, other.Block.Id, message);
+        }
+
+        bool Conflicts(PlannedAssignment other)
+        {
+            if(!IsBefore(other, assignment))
+            {
+                return false;
+            }
+            return ForbiddenStarts(assignment.Slot, duration, other, plan.Conditions) is StartRange forbidden && forbidden.Contains(assignment.Start);
+        }
+    }
+    #endregion
+}
