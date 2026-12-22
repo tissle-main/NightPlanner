@@ -14,4 +14,13 @@ public sealed class Assignment(int observationBlockId, int telescopeId, int inst
     {
         get => new(Start, End);
     }
+
+    internal void MoveTo(int telescopeId, int instrumentId, DateTimeOffset start, DateTimeOffset end)
+    {
+        DateTimeOffset newStart = Guard.UtcMinute(start, nameof(start));
+        End = Guard.IntervalEnd(start, end);
+        Start = newStart;
+        TelescopeId = telescopeId;
+        InstrumentId = instrumentId;
+    }
 }

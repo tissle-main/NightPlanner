@@ -33,7 +33,7 @@ internal sealed class ChangeOverRule : SeparationRule
         {
             return null;
         }
-        return ClosestStarts(other, durationMinutes, conditions.Telescope(slot.TelescopeId).ChangeOverMinutes);
+        return ClosestStarts(other, durationMinutes, conditions.ChangeOverMinutesOf(slot.TelescopeId));
     }
     #endregion
 }

@@ -31,9 +31,10 @@ internal sealed class NightConditions(PlanningSnapshot snapshot)
     {
         return Snapshot.Night.Start.AddMinutes(minute);
     }
-    public PlanningTelescope Telescope(int id)
+    public int ChangeOverMinutesOf(int telescopeId)
     {
-        return this.telescopes[id];
+        //A manual change can name a telescope of another site; rule I5 rejects such an assignment.
+        return this.telescopes.GetValueOrDefault(telescopeId)?.ChangeOverMinutes ?? 0;
     }
     public PlanningProgram Program(int id)
     {
@@ -41,7 +42,7 @@ internal sealed class NightConditions(PlanningSnapshot snapshot)
     }
     public PlanningInstrument? FindInstalled(InstrumentSlot slot)
     {
-        return Telescope(slot.TelescopeId).InstalledInstruments.FirstOrDefault(i => i.Id == slot.InstrumentId);
+        return this.telescopes.GetValueOrDefault(slot.TelescopeId)?.InstalledInstruments.FirstOrDefault(i => i.Id == slot.InstrumentId);
     }
     public int ScoreOf(PlanningBlock block)
     {
