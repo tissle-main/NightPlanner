@@ -4,6 +4,7 @@ using NightPlanner.Api.Features.Instruments;
 using NightPlanner.Api.Features.ObservationBlocks;
 using NightPlanner.Api.Features.Plans;
 using NightPlanner.Api.Features.Programs;
+using NightPlanner.Api.Features.ScheduleImports;
 using NightPlanner.Api.Features.Sites;
 using NightPlanner.Api.Features.Telescopes;
 using NightPlanner.Api.Infrastructure.Errors;
@@ -21,6 +22,7 @@ builder.Services.AddErrorHandling();
 builder.Services.AddApiSecurity(builder.Configuration);
 builder.Services.AddObservationBlocks();
 builder.Services.AddPlans();
+builder.Services.AddScheduleImports();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecurityTransformer>();
@@ -62,6 +64,7 @@ app.MapInstrumentsEndpoints();
 app.MapProgramsEndpoints();
 app.MapObservationBlocksEndpoints();
 app.MapPlansEndpoints();
+app.MapScheduleImportsEndpoints();
 
 await app.RunAsync();
 return 0;

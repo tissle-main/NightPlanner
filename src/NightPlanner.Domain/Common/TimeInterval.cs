@@ -2,6 +2,14 @@ namespace NightPlanner.Domain.Common;
 
 public sealed record TimeInterval
 {
+    #region Static
+    public static string? FindError(DateTimeOffset start, DateTimeOffset end)
+    {
+        return Guard.FindIntervalError(start, end);
+    }
+    #endregion
+
+    #region Instance
     public DateTimeOffset Start { get; }
     public DateTimeOffset End { get; }
     public int DurationMinutes
@@ -23,4 +31,5 @@ public sealed record TimeInterval
     {
         return Start <= other.Start && other.End <= End;
     }
+    #endregion
 }

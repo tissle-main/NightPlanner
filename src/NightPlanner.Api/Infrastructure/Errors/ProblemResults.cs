@@ -40,6 +40,14 @@ internal static class ProblemResults
         string detail = $"{entity} {id} was not found.";
         return Create(StatusCodes.Status404NotFound, $"{entity} not found", code, detail);
     }
+    public static ProblemHttpResult Malformed(string code, string detail)
+    {
+        return Create(StatusCodes.Status400BadRequest, "The request body is malformed", code, detail);
+    }
+    public static ProblemHttpResult TooLarge(string code, string detail)
+    {
+        return Create(StatusCodes.Status413PayloadTooLarge, "The request body is too large", code, detail);
+    }
     public static ProblemHttpResult Invalid(string code, string detail)
     {
         return Create(StatusCodes.Status422UnprocessableEntity, "The request is invalid", code, detail);

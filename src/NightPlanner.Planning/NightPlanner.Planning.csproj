@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="NightPlanner.Benchmarks" />
     <InternalsVisibleTo Include="NightPlanner.Planning.Tests" />
   </ItemGroup>
   <ItemGroup>
