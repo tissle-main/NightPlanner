@@ -36,8 +36,6 @@ internal sealed class ObservationBlockConfiguration : IEntityTypeConfiguration<O
         });
         builder.HasKey(o => o.Id);
         builder.PrimitiveCollection(o => o.RequiredCapabilities).ElementType().HasMaxLength(Capabilities.NameMaxLength);
-        builder.Property(o => o.MaxCloudCover).HasPrecision(5, 2);
-        builder.Property(o => o.MaxSeeing).HasPrecision(5, 2);
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
         builder.Property(o => o.LastReturnReason).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
         builder.HasIndex(o => new { o.Status, o.ProgramId });

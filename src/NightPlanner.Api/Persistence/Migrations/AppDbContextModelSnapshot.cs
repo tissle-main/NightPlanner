@@ -95,13 +95,11 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .HasColumnName("latest_start");
 
                     b.Property<decimal>("MaxCloudCover")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)")
+                        .HasColumnType("numeric")
                         .HasColumnName("max_cloud_cover");
 
                     b.Property<decimal>("MaxSeeing")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)")
+                        .HasColumnType("numeric")
                         .HasColumnName("max_seeing");
 
                     b.Property<int>("ProgramId")
