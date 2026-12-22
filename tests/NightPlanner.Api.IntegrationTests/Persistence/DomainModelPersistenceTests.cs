@@ -118,7 +118,8 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
                 latestStart: Dusk.AddHours(2),
                 submittedAt: Dusk.AddDays(-5)
             );
-            dependent.ReplaceDependencies([new Dependency(seeded.PredecessorId, lagMinutes: 15)]);
+            ObservationBlock predecessor = await db.ObservationBlocks.SingleAsync(o => o.Id == seeded.PredecessorId, cancellationToken);
+            dependent.ReplaceDependencies([new Predecessor(predecessor, LagMinutes: 15)]);
             db.ObservationBlocks.Add(dependent);
             await db.SaveChangesAsync(cancellationToken);
 

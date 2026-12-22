@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using NightPlanner.Api.Infrastructure.Errors;
+using NightPlanner.Api.Infrastructure.Paging;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.Programs;
 
@@ -9,9 +10,6 @@ namespace NightPlanner.Api.Features.Programs;
 internal static class ProgramsEndpoints
 {
     public const string ProgramNotFoundCode = "program_not_found";
-    public const string PagingInvalidCode = "paging_invalid";
-    public const int DefaultPageSize = 100;
-    public const int MaxPageSize = 500;
 
     private static IQueryable<ProgramResponse> Project(IQueryable<ScienceProgram> programs)
     {
@@ -28,30 +26,22 @@ internal static class ProgramsEndpoints
             )
         );
     }
-    private static async Task<Results<Ok<ProgramPageResponse>, ProblemHttpResult>> GetProgramsAsync(
+    private static async Task<Results<Ok<PageResponse<ProgramResponse>>, ProblemHttpResult>> GetProgramsAsync(
         AppDbContext db,
         CancellationToken cancellationToken,
         int page = 1,
-        int pageSize = DefaultPageSize
+        int pageSize = PageRequest.DefaultPageSize
     )
     {
-        if(!IsValidPaging(page, pageSize))
+        if(!PageRequest.IsValid(page, pageSize))
         {
-            return ProblemResults.Invalid(
-                code: PagingInvalidCode,
-                detail: FormattableString.Invariant($"Page must be positive and page size must be between 1 and {MaxPageSize}.")
-            );
+            return PageRequest.Invalid();
         }
         int total = await db.Programs.CountAsync(cancellationToken);
         IQueryable<ScienceProgram> ordered = db.Programs.AsNoTracking().OrderBy(p => p.Name).ThenBy(p => p.Id);
         IQueryable<ScienceProgram> paged = ordered.Skip((page - 1) * pageSize).Take(pageSize);
         List<ProgramResponse> items = await Project(paged).ToListAsync(cancellationToken);
-        return TypedResults.Ok(new ProgramPageResponse(items, page, pageSize, total));
-
-        static bool IsValidPaging(int page, int pageSize)
-        {
-            return page >= 1 && pageSize is >= 1 and <= MaxPageSize && page <= int.MaxValue / pageSize;
-        }
+        return TypedResults.Ok(new PageResponse<ProgramResponse>(items, page, pageSize, total));
     }
     private static async Task<Results<Ok<ProgramResponse>, ProblemHttpResult>> GetProgramAsync(
         int id,
