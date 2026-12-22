@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NightPlanner.DataGen\NightPlanner.DataGen.csproj" />
+    <ProjectReference Include="..\..\src\NightPlanner.Planning\NightPlanner.Planning.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\NightPlanner.Planning.Tests\Fakes\MediumNight.cs" Link="MediumNight.cs" />
+  </ItemGroup>
+</Project>
