@@ -43,8 +43,11 @@ public sealed class SitesTests(ApiFactory thisFactory)
         Site alpha = await AddSiteAsync($"Alpha {suffix}", cancellationToken);
 
         //Act
-        List<SiteResponse>? sites = await this.client.GetFromJsonAsync<List<SiteResponse>>(new Uri("/api/sites", UriKind.Relative), cancellationToken);
-        List<int> ids = (sites ?? []).Where(s => s.Name.EndsWith(suffix, StringComparison.Ordinal)).Select(static s => s.Id).ToList();
+        List<SiteResponse>? sites = await this.client.GetFromJsonAsync<List<SiteResponse>>(
+            requestUri: new Uri("/api/sites", UriKind.Relative),
+            cancellationToken: cancellationToken
+        );
+        List<int> ids = (sites ?? []).Where(s => s.Name.EndsWith(suffix, StringComparison.Ordinal)).Select(s => s.Id).ToList();
 
         //Assert
         await Assert.That(ids).Count().IsEqualTo(2);
@@ -59,7 +62,10 @@ public sealed class SitesTests(ApiFactory thisFactory)
         Site site = await AddSiteAsync($"Paranal {UniqueSuffix()}", cancellationToken);
 
         //Act
-        SiteResponse? response = await this.client.GetFromJsonAsync<SiteResponse>(new Uri($"/api/sites/{site.Id}", UriKind.Relative), cancellationToken);
+        SiteResponse? response = await this.client.GetFromJsonAsync<SiteResponse>(
+            requestUri: new Uri($"/api/sites/{site.Id}", UriKind.Relative),
+            cancellationToken: cancellationToken
+        );
 
         //Assert
         await Assert.That(response).IsEqualTo(new SiteResponse(site.Id, site.Name, "UTC"));

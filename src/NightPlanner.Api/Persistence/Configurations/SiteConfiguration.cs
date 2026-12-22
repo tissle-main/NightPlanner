@@ -10,10 +10,10 @@ internal sealed class SiteConfiguration : IEntityTypeConfiguration<Site>
     #region IEntityTypeConfiguration<Site>
     public void Configure(EntityTypeBuilder<Site> builder)
     {
-        builder.HasKey(static s => s.Id);
-        builder.Property(static s => s.Name).HasMaxLength(Limits.NameMaxLength);
-        builder.HasIndex(static s => s.Name).IsUnique();
-        builder.Property(static s => s.TimeZoneId).HasMaxLength(Limits.IdentifierMaxLength);
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Name).HasMaxLength(Limits.NameMaxLength);
+        builder.HasIndex(s => s.Name).IsUnique();
+        builder.Property(s => s.TimeZoneId).HasMaxLength(Limits.IdentifierMaxLength);
     }
     #endregion
 }

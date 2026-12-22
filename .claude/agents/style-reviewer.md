@@ -17,7 +17,7 @@ The prompt names the base to compare with, for example `origin/main`. If it name
 1. Read `CODESTYLE.md` in full. It is the only source of rules; do not apply habits of your own.
 2. List the changed files: `git diff --name-only <base>...HEAD`, `git diff --name-only` and `git ls-files --others --exclude-standard`. Review only these files, and only `.cs`, `.razor`, `.md`, `.json`, `.csproj`, `.props` and `.editorconfig` among them. Skip `**/Migrations/*.cs` apart from FMT-2: they are generated.
 3. Run `dotnet format style NightPlanner.slnx` and `dotnet format analyzers NightPlanner.slnx`; this fixes what the `[збірка: …]` rules can fix.
-4. Read every changed file and fix violations of the rules marked `[рев'ю]`: layout and line breaks (LAY), blank lines (BLN), comments and XML documentation (CMT), arguments (ARG), conditions and local methods (FLW), members and lambdas (MEM, LAM), member order and regions (ORD), primary constructor parameter names (NAM-4), `sealed` on public classes (TYP-1), Razor (RZR), test names and sections (TST-1, TST-2).
+4. Read every changed file and fix violations of the rules marked `[рев'ю]` or `[структура]`, except those listed under Limits: layout and line breaks (LAY), blank lines (BLN), comments (CMT), arguments (ARG), conditions and local methods (FLW), members and lambdas (MEM, LAM), member order and regions (ORD), primary constructor parameter names (NAM-4), `sealed` on public classes (TYP-1), Razor (RZR), test names and sections (TST-1, TST-2).
 5. Check FMT-2 on every changed file: UTF-8 without BOM, LF, no final newline.
 
 ## Limits

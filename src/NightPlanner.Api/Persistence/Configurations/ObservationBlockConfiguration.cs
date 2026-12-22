@@ -12,34 +12,48 @@ internal sealed class ObservationBlockConfiguration : IEntityTypeConfiguration<O
     #region IEntityTypeConfiguration<ObservationBlock>
     public void Configure(EntityTypeBuilder<ObservationBlock> builder)
     {
-        builder.ToTable(static table =>
+        builder.ToTable(table =>
         {
-            table.HasCheckConstraint("ck_observation_blocks_duration", FormattableString.Invariant($"duration_minutes BETWEEN {ObservationBlock.MinDurationMinutes} AND {ObservationBlock.MaxDurationMinutes}"));
-            table.HasCheckConstraint("ck_observation_blocks_max_cloud_cover", FormattableString.Invariant($"max_cloud_cover BETWEEN {Limits.PercentMin} AND {Limits.PercentMax}"));
+            table.HasCheckConstraint(
+                name: "ck_observation_blocks_duration",
+                sql: FormattableString.Invariant(
+                    formattable: $"duration_minutes BETWEEN {ObservationBlock.MinDurationMinutes} AND {ObservationBlock.MaxDurationMinutes}"
+                )
+            );
+            table.HasCheckConstraint(
+                name: "ck_observation_blocks_max_cloud_cover",
+                sql: FormattableString.Invariant($"max_cloud_cover BETWEEN {Limits.PercentMin} AND {Limits.PercentMax}")
+            );
             table.HasCheckConstraint("ck_observation_blocks_max_seeing", "max_seeing > 0");
-            table.HasCheckConstraint("ck_observation_blocks_start_window", "(earliest_start IS NULL) = (latest_start IS NULL) AND earliest_start <= latest_start");
-            table.HasCheckConstraint("ck_observation_blocks_failed_attempts", FormattableString.Invariant($"failed_attempts BETWEEN 0 AND {ObservationBlock.MaxFailedAttempts}"));
+            table.HasCheckConstraint(
+                name: "ck_observation_blocks_start_window",
+                sql: "(earliest_start IS NULL) = (latest_start IS NULL) AND earliest_start <= latest_start"
+            );
+            table.HasCheckConstraint(
+                name: "ck_observation_blocks_failed_attempts",
+                sql: FormattableString.Invariant($"failed_attempts BETWEEN 0 AND {ObservationBlock.MaxFailedAttempts}")
+            );
         });
-        builder.HasKey(static o => o.Id);
-        builder.PrimitiveCollection(static o => o.RequiredCapabilities).ElementType().HasMaxLength(Capabilities.NameMaxLength);
-        builder.Property(static o => o.MaxCloudCover).HasPrecision(5, 2);
-        builder.Property(static o => o.MaxSeeing).HasPrecision(5, 2);
-        builder.Property(static o => o.Status).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
-        builder.Property(static o => o.LastReturnReason).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
-        builder.HasIndex(static o => new { o.Status, o.ProgramId });
-        builder.HasOne<ScienceProgram>().WithMany().HasForeignKey(static o => o.ProgramId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Target>().WithMany().HasForeignKey(static o => o.TargetId).OnDelete(DeleteBehavior.Restrict);
-        builder.OwnsMany(static o => o.Dependencies, static dependency =>
+        builder.HasKey(o => o.Id);
+        builder.PrimitiveCollection(o => o.RequiredCapabilities).ElementType().HasMaxLength(Capabilities.NameMaxLength);
+        builder.Property(o => o.MaxCloudCover).HasPrecision(5, 2);
+        builder.Property(o => o.MaxSeeing).HasPrecision(5, 2);
+        builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
+        builder.Property(o => o.LastReturnReason).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
+        builder.HasIndex(o => new { o.Status, o.ProgramId });
+        builder.HasOne<ScienceProgram>().WithMany().HasForeignKey(o => o.ProgramId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Target>().WithMany().HasForeignKey(o => o.TargetId).OnDelete(DeleteBehavior.Restrict);
+        builder.OwnsMany(o => o.Dependencies, dependency =>
         {
-            dependency.ToTable("dependencies", static table =>
+            dependency.ToTable("dependencies", table =>
             {
                 table.HasCheckConstraint("ck_dependencies_lag", "lag_minutes >= 0");
                 table.HasCheckConstraint("ck_dependencies_not_self", "predecessor_id <> observation_block_id");
             });
             dependency.WithOwner().HasForeignKey("ObservationBlockId");
             dependency.HasKey("ObservationBlockId", nameof(Dependency.PredecessorId));
-            dependency.HasOne<ObservationBlock>().WithMany().HasForeignKey(static d => d.PredecessorId).OnDelete(DeleteBehavior.Restrict);
-            dependency.HasIndex(static d => d.PredecessorId);
+            dependency.HasOne<ObservationBlock>().WithMany().HasForeignKey(d => d.PredecessorId).OnDelete(DeleteBehavior.Restrict);
+            dependency.HasIndex(d => d.PredecessorId);
         });
     }
     #endregion

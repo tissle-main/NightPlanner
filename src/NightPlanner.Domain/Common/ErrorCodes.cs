@@ -1,6 +1,5 @@
 namespace NightPlanner.Domain.Common;
 
-/// <summary>Machine-readable codes of domain rule violations, returned as the ProblemDetails code.</summary>
 public static class ErrorCodes
 {
     public const string DependencyDuplicate = "dependency_duplicate";

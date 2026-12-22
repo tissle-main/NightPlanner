@@ -3,15 +3,9 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Domain.Nights;
 
-/// <summary>Observing night of a site and the instruments installed on its telescopes for that night.</summary>
-/// <remarks>
-/// Identified by the site and the local date the night starts on in the site's time zone, so "the night of 14 March"
-/// means the same as for people at the observatory. Start and end are UTC; the night may cross midnight UTC.
-/// </remarks>
 public sealed class Night
 {
     #region Static
-    /// <summary>Returns the local date, in the site's time zone, of the moment the night starts.</summary>
     public static DateOnly DateOf(Site site, DateTimeOffset start)
     {
         TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById(site.TimeZoneId);
@@ -36,9 +30,9 @@ public sealed class Night
         get => this.installations;
     }
 
-    /// <remarks>For EF Core: the public constructor needs the site to derive the date, which is not a column.</remarks>
     private Night()
     {
+        //EF Core needs this constructor: the public one takes a site, which is not a column.
     }
     public Night(Site site, DateTimeOffset start, DateTimeOffset end)
     {
@@ -56,15 +50,26 @@ public sealed class Night
         }
         if(!instrument.IsCompatibleWith(telescope.Id))
         {
-            throw new DomainException(ErrorCodes.InstrumentIncompatible, $"Instrument {instrument.Id} is not compatible with telescope {telescope.Id}.");
+            throw new DomainException(
+                code: ErrorCodes.InstrumentIncompatible,
+                message: $"Instrument {instrument.Id} is not compatible with telescope {telescope.Id}."
+            );
         }
         if(IsInstalled(instrument.Id))
         {
-            throw new DomainException(ErrorCodes.InstrumentAlreadyInstalled, $"Instrument {instrument.Id} is already installed this night.", DomainErrorKind.Conflict);
+            throw new DomainException(
+                code: ErrorCodes.InstrumentAlreadyInstalled,
+                message: $"Instrument {instrument.Id} is already installed this night.",
+                kind: DomainErrorKind.Conflict
+            );
         }
         if(CountInstalledOn(telescope.Id) >= telescope.Ports)
         {
-            throw new DomainException(ErrorCodes.TelescopePortsExhausted, $"Telescope {telescope.Id} has no free port this night.", DomainErrorKind.Conflict);
+            throw new DomainException(
+                code: ErrorCodes.TelescopePortsExhausted,
+                message: $"Telescope {telescope.Id} has no free port this night.",
+                kind: DomainErrorKind.Conflict
+            );
         }
         this.installations.Add(new InstrumentInstallation(telescope.Id, instrument.Id));
     }

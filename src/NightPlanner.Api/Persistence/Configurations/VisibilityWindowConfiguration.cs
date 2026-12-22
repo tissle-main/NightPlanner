@@ -10,15 +10,15 @@ internal sealed class VisibilityWindowConfiguration : IEntityTypeConfiguration<V
     #region IEntityTypeConfiguration<VisibilityWindow>
     public void Configure(EntityTypeBuilder<VisibilityWindow> builder)
     {
-        builder.ToTable(static table =>
+        builder.ToTable(table =>
         {
             table.HasCheckConstraint("ck_visibility_windows_interval", "\"end\" > start");
         });
-        builder.HasKey(static w => w.Id);
-        builder.Ignore(static w => w.Interval);
-        builder.HasIndex(static w => new { w.NightId, w.TargetId });
-        builder.HasOne<Target>().WithMany().HasForeignKey(static w => w.TargetId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Night>().WithMany().HasForeignKey(static w => w.NightId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasKey(w => w.Id);
+        builder.Ignore(w => w.Interval);
+        builder.HasIndex(w => new { w.NightId, w.TargetId });
+        builder.HasOne<Target>().WithMany().HasForeignKey(w => w.TargetId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Night>().WithMany().HasForeignKey(w => w.NightId).OnDelete(DeleteBehavior.Restrict);
     }
     #endregion
 }

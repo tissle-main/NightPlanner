@@ -3,8 +3,6 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Domain.Programs;
 
-/// <summary>Science program with a semester quota of telescope minutes.</summary>
-/// <remarks>Named ScienceProgram so it does not clash with the API's top-level Program class.</remarks>
 public sealed class ScienceProgram(string name, ProgramCategory category, string principalInvestigatorId, int allocatedMinutes)
 {
     #region Static
@@ -18,7 +16,12 @@ public sealed class ScienceProgram(string name, ProgramCategory category, string
     public int Id { get; private set; }
     public string Name { get; private set; } = Guard.Text(name, Limits.NameMaxLength, ErrorCodes.ProgramNameInvalid, "Program name");
     public ProgramCategory Category { get; private set; } = Guard.Defined(category, ErrorCodes.ProgramCategoryInvalid, "Program category");
-    public string PrincipalInvestigatorId { get; private set; } = Guard.Text(principalInvestigatorId, Limits.IdentifierMaxLength, ErrorCodes.ProgramPiInvalid, "Principal investigator");
+    public string PrincipalInvestigatorId { get; private set; } = Guard.Text(
+        value: principalInvestigatorId,
+        maxLength: Limits.IdentifierMaxLength,
+        code: ErrorCodes.ProgramPiInvalid,
+        name: "Principal investigator"
+    );
     public int AllocatedMinutes { get; private set; } = Guard.AtLeast(allocatedMinutes, 0, ErrorCodes.ProgramAllocationInvalid, "Allocated minutes");
     public int UsedMinutes { get; private set; }
     public int ReservedMinutes { get; private set; }
@@ -31,7 +34,11 @@ public sealed class ScienceProgram(string name, ProgramCategory category, string
     {
         if(minutes > ReservedMinutes)
         {
-            throw new DomainException(ErrorCodes.QuotaNotReserved, string.Create(CultureInfo.InvariantCulture, $"Program {Id} has {ReservedMinutes} reserved minutes, {minutes} requested."), DomainErrorKind.Conflict);
+            throw new DomainException(
+                code: ErrorCodes.QuotaNotReserved,
+                message: string.Create(CultureInfo.InvariantCulture, $"Program {Id} has {ReservedMinutes} reserved minutes, {minutes} requested."),
+                kind: DomainErrorKind.Conflict
+            );
         }
     }
     public void Reserve(int minutes)
@@ -39,7 +46,11 @@ public sealed class ScienceProgram(string name, ProgramCategory category, string
         RequirePositive(minutes);
         if(minutes > RemainingMinutes)
         {
-            throw new DomainException(ErrorCodes.QuotaExceeded, string.Create(CultureInfo.InvariantCulture, $"Program {Id} has {RemainingMinutes} minutes left, {minutes} requested."), DomainErrorKind.Conflict);
+            throw new DomainException(
+                code: ErrorCodes.QuotaExceeded,
+                message: string.Create(CultureInfo.InvariantCulture, $"Program {Id} has {RemainingMinutes} minutes left, {minutes} requested."),
+                kind: DomainErrorKind.Conflict
+            );
         }
         ReservedMinutes += minutes;
     }

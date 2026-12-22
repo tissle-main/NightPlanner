@@ -28,6 +28,12 @@ public sealed class Target(string name, double rightAscensionDeg, double declina
     public int Id { get; private set; }
     public string Name { get; private set; } = Guard.Text(name, Limits.NameMaxLength, ErrorCodes.TargetNameInvalid, "Target name");
     public double RightAscensionDeg { get; private set; } = RequireRightAscension(rightAscensionDeg);
-    public double DeclinationDeg { get; private set; } = Guard.InRange(declinationDeg, MinDeclinationDeg, MaxDeclinationDeg, ErrorCodes.TargetDeclinationInvalid, "Declination");
+    public double DeclinationDeg { get; private set; } = Guard.InRange(
+        value: declinationDeg,
+        min: MinDeclinationDeg,
+        max: MaxDeclinationDeg,
+        code: ErrorCodes.TargetDeclinationInvalid,
+        name: "Declination"
+    );
     #endregion
 }

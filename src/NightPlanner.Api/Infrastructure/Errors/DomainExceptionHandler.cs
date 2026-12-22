@@ -4,8 +4,6 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Api.Infrastructure.Errors;
 
-/// <summary>Turns a <see cref="DomainException"/> into ProblemDetails with its machine-readable code.</summary>
-/// <remarks>Other exceptions are left to the default handler, which answers 500 without details.</remarks>
 internal sealed partial class DomainExceptionHandler(
     IProblemDetailsService thisProblemDetailsService,
     ILogger<DomainExceptionHandler> thisLogger
@@ -38,7 +36,6 @@ internal sealed partial class DomainExceptionHandler(
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown domain error kind."),
         };
     }
-    /// <summary>Builds the problem type from the code, for example dependency_cycle becomes .../dependency-cycle.</summary>
     public static Uri ToType(string code)
     {
         return new Uri(TypeBaseUri + code.Replace('_', '-'));

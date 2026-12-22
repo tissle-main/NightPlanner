@@ -54,9 +54,24 @@ public sealed class ObservationBlock(
     public int Id { get; private set; }
     public int ProgramId { get; private set; } = programId;
     public int TargetId { get; private set; } = targetId;
-    public int DurationMinutes { get; private set; } = Guard.InRange(durationMinutes, MinDurationMinutes, MaxDurationMinutes, ErrorCodes.ObDurationInvalid, "Duration minutes");
-    public IReadOnlyList<string> RequiredCapabilities { get; private set; } = Capabilities.Normalize(requiredCapabilities, ErrorCodes.ObCapabilityInvalid);
-    public decimal MaxCloudCover { get; private set; } = Guard.InRange(maxCloudCover, Limits.PercentMin, Limits.PercentMax, ErrorCodes.ObMaxCloudCoverInvalid, "Max cloud cover");
+    public int DurationMinutes { get; private set; } = Guard.InRange(
+        value: durationMinutes,
+        min: MinDurationMinutes,
+        max: MaxDurationMinutes,
+        code: ErrorCodes.ObDurationInvalid,
+        name: "Duration minutes"
+    );
+    public IReadOnlyList<string> RequiredCapabilities { get; private set; } = Capabilities.Normalize(
+        capabilities: requiredCapabilities,
+        code: ErrorCodes.ObCapabilityInvalid
+    );
+    public decimal MaxCloudCover { get; private set; } = Guard.InRange(
+        value: maxCloudCover,
+        min: Limits.PercentMin,
+        max: Limits.PercentMax,
+        code: ErrorCodes.ObMaxCloudCoverInvalid,
+        name: "Max cloud cover"
+    );
     public decimal MaxSeeing { get; private set; } = Guard.Positive(maxSeeing, ErrorCodes.ObMaxSeeingInvalid, "Max seeing");
     public DateTimeOffset? EarliestStart { get; private set; } = RequireEarliestStart(earliestStart, latestStart);
     public DateTimeOffset? LatestStart { get; private set; } = RequireLatestStart(earliestStart, latestStart);
@@ -79,7 +94,11 @@ public sealed class ObservationBlock(
     {
         if(!allowed.Contains(Status))
         {
-            throw new DomainException(ErrorCodes.ObInvalidTransition, $"Cannot {action} observation block {Id} in status {Status}.", DomainErrorKind.Conflict);
+            throw new DomainException(
+                code: ErrorCodes.ObInvalidTransition,
+                message: $"Cannot {action} observation block {Id} in status {Status}.",
+                kind: DomainErrorKind.Conflict
+            );
         }
     }
     private void RequireProgram(ScienceProgram program)
@@ -100,7 +119,7 @@ public sealed class ObservationBlock(
     public void ReplaceDependencies(IEnumerable<Dependency> newDependencies)
     {
         RequireStatus("change dependencies of", ObservationBlockStatus.Pending);
-        List<Dependency> replacement = [.. newDependencies];
+        List<Dependency> replacement = newDependencies.ToList();
         HashSet<int> predecessorIds = [];
         foreach(Dependency dependency in replacement)
         {
@@ -154,7 +173,10 @@ public sealed class ObservationBlock(
         Guard.UtcMinute(completedAt, nameof(completedAt));
         if(completedAt < StartedAt)
         {
-            throw new DomainException(ErrorCodes.ObCompletedBeforeStart, string.Create(CultureInfo.InvariantCulture, $"Observation block {Id} cannot complete before it started at {StartedAt:O}."));
+            throw new DomainException(
+                code: ErrorCodes.ObCompletedBeforeStart,
+                message: string.Create(CultureInfo.InvariantCulture, $"Observation block {Id} cannot complete before it started at {StartedAt:O}.")
+            );
         }
         program.Consume(DurationMinutes);
         CompletedAt = completedAt;

@@ -30,9 +30,21 @@ public sealed class WeatherForecastHour(
     public long Id { get; private set; }
     public int SiteId { get; private set; } = siteId;
     public DateTimeOffset Start { get; private set; } = RequireWholeHour(start);
-    public decimal CloudCover { get; private set; } = Guard.InRange(cloudCover, Limits.PercentMin, Limits.PercentMax, ErrorCodes.ForecastCloudCoverInvalid, "Cloud cover");
+    public decimal CloudCover { get; private set; } = Guard.InRange(
+        value: cloudCover,
+        min: Limits.PercentMin,
+        max: Limits.PercentMax,
+        code: ErrorCodes.ForecastCloudCoverInvalid,
+        name: "Cloud cover"
+    );
     public decimal Seeing { get; private set; } = Guard.Positive(seeing, ErrorCodes.ForecastSeeingInvalid, "Seeing");
-    public decimal Humidity { get; private set; } = Guard.InRange(humidity, Limits.PercentMin, Limits.PercentMax, ErrorCodes.ForecastHumidityInvalid, "Humidity");
+    public decimal Humidity { get; private set; } = Guard.InRange(
+        value: humidity,
+        min: Limits.PercentMin,
+        max: Limits.PercentMax,
+        code: ErrorCodes.ForecastHumidityInvalid,
+        name: "Humidity"
+    );
     public decimal WindSpeed { get; private set; } = Guard.AtLeast(windSpeed, 0m, ErrorCodes.ForecastWindSpeedInvalid, "Wind speed");
     public DateTimeOffset End
     {
@@ -47,7 +59,6 @@ public sealed class WeatherForecastHour(
         get => Humidity > ClosingHumidity || WindSpeed > ClosingWindSpeed;
     }
 
-    /// <summary>Takes the values of a newer forecast for the same site and hour.</summary>
     public void Replace(WeatherForecastHour newer)
     {
         if(!IsSameHour(newer))

@@ -86,7 +86,15 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
         db.WeatherForecastHours.Add(new WeatherForecastHour(site.Id, Dusk, cloudCover: 10m, seeing: 0.8m, humidity: 40m, windSpeed: 5m));
         await db.SaveChangesAsync(cancellationToken);
 
-        return new SeededNight(site.Id, telescope.Id, instrument.Id, night.Id, target.Id, program.Id, predecessor.Id);
+        return new SeededNight(
+            SiteId: site.Id,
+            TelescopeId: telescope.Id,
+            InstrumentId: instrument.Id,
+            NightId: night.Id,
+            TargetId: target.Id,
+            ProgramId: program.Id,
+            PredecessorId: predecessor.Id
+        );
     }
 
     [Test]
@@ -128,7 +136,10 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
         AppDbContext readDb = readScope.ServiceProvider.GetRequiredService<AppDbContext>();
         NightPlan storedPlan = await readDb.NightPlans.AsNoTracking().SingleAsync(p => p.Id == planId, cancellationToken);
         Assignment storedAssignment = storedPlan.Assignments.Single();
-        ObservationBlock storedBlock = await readDb.ObservationBlocks.AsNoTracking().SingleAsync(o => o.Id == storedAssignment.ObservationBlockId, cancellationToken);
+        ObservationBlock storedBlock = await readDb.ObservationBlocks.AsNoTracking().SingleAsync(
+            predicate: o => o.Id == storedAssignment.ObservationBlockId,
+            cancellationToken: cancellationToken
+        );
         ScienceProgram storedProgram = await readDb.Programs.AsNoTracking().SingleAsync(p => p.Id == seeded.ProgramId, cancellationToken);
         Night storedNight = await readDb.Nights.AsNoTracking().SingleAsync(n => n.Id == seeded.NightId, cancellationToken);
         Instrument storedInstrument = await readDb.Instruments.AsNoTracking().SingleAsync(i => i.Id == seeded.InstrumentId, cancellationToken);
@@ -204,7 +215,10 @@ public sealed class DomainModelPersistenceTests(ApiFactory thisFactory)
         //Act
         PostgresException exception = await CatchPostgresExceptionAsync(async Task() =>
         {
-            await db.Database.ExecuteSqlAsync($"UPDATE programs SET reserved_minutes = allocated_minutes + 1 WHERE id = {seeded.ProgramId}", cancellationToken);
+            await db.Database.ExecuteSqlAsync(
+                sql: $"UPDATE programs SET reserved_minutes = allocated_minutes + 1 WHERE id = {seeded.ProgramId}",
+                cancellationToken: cancellationToken
+            );
         });
 
         //Assert

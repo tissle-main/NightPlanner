@@ -16,29 +16,29 @@ internal sealed class NightPlanConfiguration : IEntityTypeConfiguration<NightPla
     #region IEntityTypeConfiguration<NightPlan>
     public void Configure(EntityTypeBuilder<NightPlan> builder)
     {
-        builder.HasKey(static p => p.Id);
-        builder.Property(static p => p.Id).ValueGeneratedNever();
-        builder.Property(static p => p.Status).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
-        builder.HasOne<Night>().WithMany().HasForeignKey(static p => p.NightId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
+        builder.HasOne<Night>().WithMany().HasForeignKey(p => p.NightId).OnDelete(DeleteBehavior.Restrict);
 
         //A night belongs to one site, so this is "at most one published plan per (site, night)".
-        IndexBuilder<NightPlan> publishedIndex = builder.HasIndex(static p => p.NightId, PublishedPlanIndex);
+        IndexBuilder<NightPlan> publishedIndex = builder.HasIndex(p => p.NightId, PublishedPlanIndex);
         publishedIndex.IsUnique().HasFilter($"status = '{nameof(NightPlanStatus.Published)}'").HasDatabaseName(PublishedPlanIndex);
-        builder.HasIndex(static p => p.NightId);
-        builder.OwnsMany(static p => p.Assignments, static assignment =>
+        builder.HasIndex(p => p.NightId);
+        builder.OwnsMany(p => p.Assignments, assignment =>
         {
-            assignment.ToTable("assignments", static table =>
+            assignment.ToTable("assignments", table =>
             {
                 table.HasCheckConstraint("ck_assignments_interval", "\"end\" > start");
             });
             assignment.WithOwner().HasForeignKey("PlanId");
-            assignment.HasKey(static a => a.Id);
-            assignment.Ignore(static a => a.Interval);
+            assignment.HasKey(a => a.Id);
+            assignment.Ignore(a => a.Interval);
             assignment.HasIndex("PlanId", nameof(Assignment.ObservationBlockId)).IsUnique();
-            assignment.HasIndex(static a => new { a.TelescopeId, a.Start });
-            assignment.HasOne<ObservationBlock>().WithMany().HasForeignKey(static a => a.ObservationBlockId).OnDelete(DeleteBehavior.Restrict);
-            assignment.HasOne<Telescope>().WithMany().HasForeignKey(static a => a.TelescopeId).OnDelete(DeleteBehavior.Restrict);
-            assignment.HasOne<Instrument>().WithMany().HasForeignKey(static a => a.InstrumentId).OnDelete(DeleteBehavior.Restrict);
+            assignment.HasIndex(a => new { a.TelescopeId, a.Start });
+            assignment.HasOne<ObservationBlock>().WithMany().HasForeignKey(a => a.ObservationBlockId).OnDelete(DeleteBehavior.Restrict);
+            assignment.HasOne<Telescope>().WithMany().HasForeignKey(a => a.TelescopeId).OnDelete(DeleteBehavior.Restrict);
+            assignment.HasOne<Instrument>().WithMany().HasForeignKey(a => a.InstrumentId).OnDelete(DeleteBehavior.Restrict);
         });
     }
     #endregion

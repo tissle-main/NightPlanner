@@ -10,10 +10,6 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Api.IntegrationTests.Errors;
 
-/// <remarks>
-/// The API has no endpoint yet that runs a domain operation, so the tests host the same error pipeline
-/// (<see cref="ErrorHandling"/>) with endpoints that throw.
-/// </remarks>
 public sealed class ErrorHandlingTests
 {
     #region Static
@@ -26,7 +22,7 @@ public sealed class ErrorHandlingTests
         builder.Services.AddErrorHandling();
         WebApplication app = builder.Build();
         app.UseErrorHandling();
-        app.MapGet("/domain/{kind}", static void(DomainErrorKind kind) =>
+        app.MapGet("/domain/{kind}", void(DomainErrorKind kind) =>
         {
             throw new DomainException(ErrorCodes.QuotaExceeded, "Program 1 has 30 minutes left, 60 requested.", kind);
         });
@@ -37,7 +33,11 @@ public sealed class ErrorHandlingTests
         await app.StartAsync(cancellationToken);
         return app;
     }
-    private static async Task<(HttpResponseMessage Response, ProblemDetails? Problem)> GetProblemAsync(WebApplication app, string path, CancellationToken cancellationToken)
+    private static async Task<(HttpResponseMessage Response, ProblemDetails? Problem)> GetProblemAsync(
+        WebApplication app,
+        string path,
+        CancellationToken cancellationToken
+    )
     {
         HttpClient client = app.GetTestClient();
         HttpResponseMessage response = await client.GetAsync(new Uri(path, UriKind.Relative), cancellationToken);
@@ -46,7 +46,9 @@ public sealed class ErrorHandlingTests
     }
     private static string? GetExtension(ProblemDetails? problem, string name)
     {
-        return problem is not null && problem.Extensions.TryGetValue(name, out object? value) && value is JsonElement element ? element.GetString() : null;
+        object? value = null;
+        problem?.Extensions.TryGetValue(name, out value);
+        return value is JsonElement element ? element.GetString() : null;
     }
     #endregion
 
