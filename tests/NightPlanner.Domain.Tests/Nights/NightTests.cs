@@ -58,7 +58,6 @@ public sealed class NightTests
         await Assert.That(night.Date).IsEqualTo(new DateOnly(2026, 3, 14));
     }
 
-    /// <remarks>18:30 in Hawaii on 14 March is 04:30 UTC on 15 March.</remarks>
     [Test]
     public async Task Constructor_SetsLocalDate_WhenNightStartsAfterMidnightUtc()
     {

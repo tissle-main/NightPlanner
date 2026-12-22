@@ -162,7 +162,7 @@ public sealed class ObservationBlockTests
 
         //Act
         block.ReplaceDependencies([new Dependency(predecessorId: 8, lagMinutes: 30), new Dependency(predecessorId: 9, lagMinutes: 0)]);
-        List<int> predecessorIds = block.Dependencies.Select(static d => d.PredecessorId).ToList();
+        List<int> predecessorIds = block.Dependencies.Select(d => d.PredecessorId).ToList();
 
         //Assert
         await Assert.That(string.Join(',', predecessorIds)).IsEqualTo("8,9");

@@ -72,7 +72,7 @@ dotnet_diagnostic.IDE0008.severity = warning
 csharp_style_implicit_object_creation_when_type_is_apparent = true:warning
 dotnet_diagnostic.IDE0090.severity = warning
 
-#VAR-3: arrays and initializers only; IDE0305 would turn .ToList() into [.. ], which reads worse
+#VAR-3: arrays and initializers only; IDE0305 would turn .ToList() into a spread, which VAR-3 forbids
 dotnet_style_prefer_collection_expression = when_types_exactly_match:warning
 dotnet_diagnostic.IDE0028.severity = warning
 dotnet_diagnostic.IDE0300.severity = warning

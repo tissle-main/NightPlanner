@@ -14,17 +14,17 @@ internal sealed class ScienceProgramConfiguration : IEntityTypeConfiguration<Sci
     #region IEntityTypeConfiguration<ScienceProgram>
     public void Configure(EntityTypeBuilder<ScienceProgram> builder)
     {
-        builder.ToTable("programs", static table =>
+        builder.ToTable("programs", table =>
         {
             table.HasCheckConstraint("ck_programs_minutes", "allocated_minutes >= 0 AND used_minutes >= 0 AND reserved_minutes >= 0");
             table.HasCheckConstraint(QuotaConstraint, "used_minutes + reserved_minutes <= allocated_minutes");
         });
-        builder.HasKey(static p => p.Id);
-        builder.Property(static p => p.Name).HasMaxLength(Limits.NameMaxLength);
-        builder.HasIndex(static p => p.Name).IsUnique();
-        builder.Property(static p => p.Category).HasConversion<string>().HasMaxLength(ColumnLengths.ProgramCategory);
-        builder.Property(static p => p.PrincipalInvestigatorId).HasMaxLength(Limits.IdentifierMaxLength);
-        builder.HasIndex(static p => p.PrincipalInvestigatorId);
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Name).HasMaxLength(Limits.NameMaxLength);
+        builder.HasIndex(p => p.Name).IsUnique();
+        builder.Property(p => p.Category).HasConversion<string>().HasMaxLength(ColumnLengths.ProgramCategory);
+        builder.Property(p => p.PrincipalInvestigatorId).HasMaxLength(Limits.IdentifierMaxLength);
+        builder.HasIndex(p => p.PrincipalInvestigatorId);
     }
     #endregion
 }

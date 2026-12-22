@@ -6,7 +6,6 @@ namespace NightPlanner.Domain.Tests.Programs;
 public sealed class ScienceProgramTests
 {
     #region Static
-    /// <summary>Creates the program from the rule I9 example in spec section 3: Allocated 600, Used 420, Reserved 150.</summary>
     private static ScienceProgram CreateI9Example()
     {
         ScienceProgram program = new("Exoplanet transits", ProgramCategory.A, "pi-1", allocatedMinutes: 600);

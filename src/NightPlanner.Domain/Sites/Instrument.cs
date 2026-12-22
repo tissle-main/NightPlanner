@@ -6,10 +6,13 @@ public sealed class Instrument(int siteId, string name, IReadOnlyList<string> ca
 {
     private readonly List<InstrumentCompatibility> compatibilities = [];
 
-    public int Id { get; private set; }
+    public int Id { get; internal init; }
     public int SiteId { get; private set; } = siteId;
     public string Name { get; private set; } = Guard.Text(name, Limits.NameMaxLength, ErrorCodes.InstrumentNameInvalid, "Instrument name");
-    public IReadOnlyList<string> Capabilities { get; private set; } = Common.Capabilities.Normalize(capabilities, ErrorCodes.InstrumentCapabilityInvalid);
+    public IReadOnlyList<string> Capabilities { get; private set; } = Common.Capabilities.Normalize(
+        capabilities: capabilities,
+        code: ErrorCodes.InstrumentCapabilityInvalid
+    );
     public IReadOnlyList<InstrumentCompatibility> Compatibilities
     {
         get => this.compatibilities;
@@ -23,7 +26,11 @@ public sealed class Instrument(int siteId, string name, IReadOnlyList<string> ca
         }
         if(IsCompatibleWith(telescope.Id))
         {
-            throw new DomainException(ErrorCodes.InstrumentAlreadyCompatible, $"Instrument {Id} is already compatible with telescope {telescope.Id}.", DomainErrorKind.Conflict);
+            throw new DomainException(
+                code: ErrorCodes.InstrumentAlreadyCompatible,
+                message: $"Instrument {Id} is already compatible with telescope {telescope.Id}.",
+                kind: DomainErrorKind.Conflict
+            );
         }
         this.compatibilities.Add(new InstrumentCompatibility(telescope.Id));
     }

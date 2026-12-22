@@ -2,13 +2,11 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Domain.Plans;
 
-/// <summary>Assignment of observation blocks to the telescopes of a site for one night.</summary>
-/// <remarks>Feasibility rules I1–I14 live in NightPlanner.Planning; the plan guards only its own state.</remarks>
 public sealed class NightPlan(int nightId, DateTimeOffset createdAt)
 {
     private readonly List<Assignment> assignments = [];
 
-    public Guid Id { get; private set; } = Guid.CreateVersion7(createdAt);
+    public Guid Id { get; internal init; } = Guid.CreateVersion7(createdAt);
     public int NightId { get; private set; } = nightId;
     public NightPlanStatus Status { get; private set; } = NightPlanStatus.Draft;
     public DateTimeOffset CreatedAt { get; private set; } = Guard.UtcMinute(createdAt, nameof(createdAt));
@@ -39,7 +37,11 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt)
         RequireOpen();
         if(HasAssignmentFor(observationBlockId))
         {
-            throw new DomainException(ErrorCodes.PlanObAlreadyAssigned, $"Observation block {observationBlockId} is already assigned in plan {Id}.", DomainErrorKind.Conflict);
+            throw new DomainException(
+                code: ErrorCodes.PlanObAlreadyAssigned,
+                message: $"Observation block {observationBlockId} is already assigned in plan {Id}.",
+                kind: DomainErrorKind.Conflict
+            );
         }
         Assignment assignment = new(observationBlockId, telescopeId, instrumentId, start, end);
         this.assignments.Add(assignment);
@@ -51,7 +53,11 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt)
         int removed = this.assignments.RemoveAll(a => a.ObservationBlockId == observationBlockId);
         if(removed == 0)
         {
-            throw new DomainException(ErrorCodes.PlanAssignmentNotFound, $"Observation block {observationBlockId} is not assigned in plan {Id}.", DomainErrorKind.NotFound);
+            throw new DomainException(
+                code: ErrorCodes.PlanAssignmentNotFound,
+                message: $"Observation block {observationBlockId} is not assigned in plan {Id}.",
+                kind: DomainErrorKind.NotFound
+            );
         }
     }
     public bool HasAssignmentFor(int observationBlockId)

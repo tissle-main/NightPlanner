@@ -15,7 +15,6 @@ public sealed class InstrumentTests
     #endregion
 
     #region Instance
-    /// <remarks>Spec section 3, rule I5 example.</remarks>
     [Test]
     public async Task Covers_IsTrue_WhenCapabilitiesContainAllRequirements()
     {

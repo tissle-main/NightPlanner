@@ -12,6 +12,7 @@
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\NightPlanner.DataGen\NightPlanner.DataGen.csproj" />
     <ProjectReference Include="..\NightPlanner.Domain\NightPlanner.Domain.csproj" />
     <ProjectReference Include="..\NightPlanner.Planning\NightPlanner.Planning.csproj" />
   </ItemGroup>

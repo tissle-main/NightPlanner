@@ -9,17 +9,16 @@ internal static class HealthEndpoints
 
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder app)
     {
-        //Liveness runs no checks: the process answering is enough.
         HealthCheckOptions liveOptions = new()
         {
-            Predicate = static bool(HealthCheckRegistration _) =>
+            Predicate = bool(HealthCheckRegistration _) =>
             {
                 return false;
             },
         };
         HealthCheckOptions readyOptions = new()
         {
-            Predicate = static bool(HealthCheckRegistration registration) =>
+            Predicate = bool(HealthCheckRegistration registration) =>
             {
                 return registration.Tags.Contains(ReadyTag);
             },

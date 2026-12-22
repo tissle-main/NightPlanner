@@ -10,17 +10,20 @@ internal sealed class TelescopeConfiguration : IEntityTypeConfiguration<Telescop
     #region IEntityTypeConfiguration<Telescope>
     public void Configure(EntityTypeBuilder<Telescope> builder)
     {
-        builder.ToTable(static table =>
+        builder.ToTable(table =>
         {
             table.HasCheckConstraint("ck_telescopes_change_over", "change_over_minutes >= 0");
             table.HasCheckConstraint("ck_telescopes_slew_rate", "slew_rate_deg_per_min > 0");
             table.HasCheckConstraint("ck_telescopes_settle", "settle_minutes >= 0");
-            table.HasCheckConstraint("ck_telescopes_ports", FormattableString.Invariant($"ports BETWEEN {Telescope.MinPorts} AND {Telescope.MaxPorts}"));
+            table.HasCheckConstraint(
+                name: "ck_telescopes_ports",
+                sql: FormattableString.Invariant($"ports BETWEEN {Telescope.MinPorts} AND {Telescope.MaxPorts}")
+            );
         });
-        builder.HasKey(static t => t.Id);
-        builder.Property(static t => t.Name).HasMaxLength(Limits.NameMaxLength);
-        builder.HasIndex(static t => new { t.SiteId, t.Name }).IsUnique();
-        builder.HasOne<Site>().WithMany().HasForeignKey(static t => t.SiteId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Name).HasMaxLength(Limits.NameMaxLength);
+        builder.HasIndex(t => new { t.SiteId, t.Name }).IsUnique();
+        builder.HasOne<Site>().WithMany().HasForeignKey(t => t.SiteId).OnDelete(DeleteBehavior.Restrict);
     }
     #endregion
 }

@@ -10,17 +10,17 @@ internal sealed class InstrumentConfiguration : IEntityTypeConfiguration<Instrum
     #region IEntityTypeConfiguration<Instrument>
     public void Configure(EntityTypeBuilder<Instrument> builder)
     {
-        builder.HasKey(static i => i.Id);
-        builder.Property(static i => i.Name).HasMaxLength(Limits.NameMaxLength);
-        builder.HasIndex(static i => i.Name).IsUnique();
-        builder.PrimitiveCollection(static i => i.Capabilities).ElementType().HasMaxLength(Capabilities.NameMaxLength);
-        builder.HasOne<Site>().WithMany().HasForeignKey(static i => i.SiteId).OnDelete(DeleteBehavior.Restrict);
-        builder.OwnsMany(static i => i.Compatibilities, static compatibility =>
+        builder.HasKey(i => i.Id);
+        builder.Property(i => i.Name).HasMaxLength(Limits.NameMaxLength);
+        builder.HasIndex(i => i.Name).IsUnique();
+        builder.PrimitiveCollection(i => i.Capabilities).ElementType().HasMaxLength(Capabilities.NameMaxLength);
+        builder.HasOne<Site>().WithMany().HasForeignKey(i => i.SiteId).OnDelete(DeleteBehavior.Restrict);
+        builder.OwnsMany(i => i.Compatibilities, compatibility =>
         {
             compatibility.ToTable("instrument_compatibilities");
             compatibility.WithOwner().HasForeignKey("InstrumentId");
             compatibility.HasKey("InstrumentId", nameof(InstrumentCompatibility.TelescopeId));
-            compatibility.HasOne<Telescope>().WithMany().HasForeignKey(static c => c.TelescopeId).OnDelete(DeleteBehavior.Restrict);
+            compatibility.HasOne<Telescope>().WithMany().HasForeignKey(c => c.TelescopeId).OnDelete(DeleteBehavior.Restrict);
         });
     }
     #endregion
