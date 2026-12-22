@@ -25,7 +25,7 @@ public sealed class ReferenceDataTests(ApiFactory thisFactory)
     #endregion
 
     #region Instance
-    private readonly HttpClient client = thisFactory.CreateClient();
+    private readonly HttpClient client = thisFactory.CreateAuthenticatedClient();
 
     private async Task<T?> GetAsync<T>(string path, CancellationToken cancellationToken)
     {
