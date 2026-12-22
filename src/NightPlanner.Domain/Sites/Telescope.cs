@@ -17,7 +17,7 @@ public sealed class Telescope(
     #endregion
 
     #region Instance
-    public int Id { get; private set; }
+    public int Id { get; internal init; }
     public int SiteId { get; private set; } = siteId;
     public string Name { get; private set; } = Guard.Text(name, Limits.NameMaxLength, ErrorCodes.TelescopeNameInvalid, "Telescope name");
     public int ChangeOverMinutes { get; private set; } = Guard.AtLeast(

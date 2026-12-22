@@ -6,7 +6,7 @@ public sealed class Instrument(int siteId, string name, IReadOnlyList<string> ca
 {
     private readonly List<InstrumentCompatibility> compatibilities = [];
 
-    public int Id { get; private set; }
+    public int Id { get; internal init; }
     public int SiteId { get; private set; } = siteId;
     public string Name { get; private set; } = Guard.Text(name, Limits.NameMaxLength, ErrorCodes.InstrumentNameInvalid, "Instrument name");
     public IReadOnlyList<string> Capabilities { get; private set; } = Common.Capabilities.Normalize(

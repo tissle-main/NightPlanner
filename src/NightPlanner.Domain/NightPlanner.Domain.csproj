@@ -1,2 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!--The data generator assigns entity ids itself, so that the same seed gives the same data.-->
+    <InternalsVisibleTo Include="NightPlanner.DataGen" />
+  </ItemGroup>
 </Project>

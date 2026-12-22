@@ -25,7 +25,7 @@ public sealed class Target(string name, double rightAscensionDeg, double declina
     #endregion
 
     #region Instance
-    public int Id { get; private set; }
+    public int Id { get; internal init; }
     public string Name { get; private set; } = Guard.Text(name, Limits.NameMaxLength, ErrorCodes.TargetNameInvalid, "Target name");
     public double RightAscensionDeg { get; private set; } = RequireRightAscension(rightAscensionDeg);
     public double DeclinationDeg { get; private set; } = Guard.InRange(

@@ -13,7 +13,7 @@ public sealed class ScienceProgram(string name, ProgramCategory category, string
     #endregion
 
     #region Instance
-    public int Id { get; private set; }
+    public int Id { get; internal init; }
     public string Name { get; private set; } = Guard.Text(name, Limits.NameMaxLength, ErrorCodes.ProgramNameInvalid, "Program name");
     public ProgramCategory Category { get; private set; } = Guard.Defined(category, ErrorCodes.ProgramCategoryInvalid, "Program category");
     public string PrincipalInvestigatorId { get; private set; } = Guard.Text(

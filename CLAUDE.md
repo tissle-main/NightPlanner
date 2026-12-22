@@ -63,8 +63,9 @@ src/
   NightPlanner.Planning/   правила I1–I14, стратегії, алгоритми; залежить лише від Domain
   NightPlanner.Api/        Features/ (зрізи), Persistence/ (EF, міграції), Jobs/, Infrastructure/
   NightPlanner.Web/        Blazor WebAssembly; у Docker його роздає nginx і проксує /api на API
-  NightPlanner.DataGen/    детермінований генератор даних (seed, scale) — з'явиться в M1
+  NightPlanner.DataGen/    детермінований генератор даних (seed, scale); залежить лише від Domain
 tests/
+  NightPlanner.DataGen.Tests/,
   NightPlanner.Domain.Tests/, NightPlanner.Planning.Tests/ (+ архітектурні тести),
   NightPlanner.Api.IntegrationTests/ (Testcontainers), NightPlanner.Benchmarks/ — з'явиться в M3
 ```
@@ -80,6 +81,7 @@ dotnet format style NightPlanner.slnx --verify-no-changes
 dotnet format analyzers NightPlanner.slnx --verify-no-changes
 dotnet ef migrations add <Name> --project src/NightPlanner.Api --output-dir Persistence/Migrations
 docker compose up -d --build                                    # web :8081, api :8080 (/swagger, /scalar), postgres :5432
+docker compose run --rm api seed --scale medium                 # тестові дані; --reset замінює наявні
 ```
 
 - `dotnet sln add` у SDK 11 ламається на проєктах, що посилаються на Domain, тому `NightPlanner.slnx` редагуємо вручну.

@@ -6,7 +6,7 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt)
 {
     private readonly List<Assignment> assignments = [];
 
-    public Guid Id { get; private set; } = Guid.CreateVersion7(createdAt);
+    public Guid Id { get; internal init; } = Guid.CreateVersion7(createdAt);
     public int NightId { get; private set; } = nightId;
     public NightPlanStatus Status { get; private set; } = NightPlanStatus.Draft;
     public DateTimeOffset CreatedAt { get; private set; } = Guard.UtcMinute(createdAt, nameof(createdAt));

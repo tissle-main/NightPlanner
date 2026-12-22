@@ -16,7 +16,7 @@ public sealed class Night
     #region Instance
     private readonly List<InstrumentInstallation> installations = [];
 
-    public int Id { get; private set; }
+    public int Id { get; internal init; }
     public int SiteId { get; private set; }
     public DateOnly Date { get; private set; }
     public DateTimeOffset Start { get; private set; }

@@ -20,7 +20,7 @@ public sealed class Site(string name, string timeZoneId)
     #endregion
 
     #region Instance
-    public int Id { get; private set; }
+    public int Id { get; internal init; }
     public string Name { get; private set; } = Guard.Text(name, Limits.NameMaxLength, ErrorCodes.SiteNameInvalid, "Site name");
     public string TimeZoneId { get; private set; } = RequireTimeZone(timeZoneId);
     #endregion

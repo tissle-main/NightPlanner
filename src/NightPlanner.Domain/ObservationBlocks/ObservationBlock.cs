@@ -51,7 +51,7 @@ public sealed class ObservationBlock(
     #region Instance
     private readonly List<Dependency> dependencies = [];
 
-    public int Id { get; private set; }
+    public int Id { get; internal init; }
     public int ProgramId { get; private set; } = programId;
     public int TargetId { get; private set; } = targetId;
     public int DurationMinutes { get; private set; } = Guard.InRange(

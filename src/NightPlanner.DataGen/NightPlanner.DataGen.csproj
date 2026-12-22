@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="NightPlanner.DataGen.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NightPlanner.Domain\NightPlanner.Domain.csproj" />
+  </ItemGroup>
+</Project>
