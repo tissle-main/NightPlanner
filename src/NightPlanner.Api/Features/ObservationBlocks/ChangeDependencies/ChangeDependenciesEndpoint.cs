@@ -60,6 +60,10 @@ internal static class ChangeDependenciesEndpoint
     {
         RouteHandlerBuilder endpoint = app.MapPut("/api/observation-blocks/{id:int}/dependencies", ChangeAsync);
         endpoint.WithTags("Observation blocks");
+        endpoint.ProducesProblem(StatusCodes.Status403Forbidden);
+        endpoint.ProducesProblem(StatusCodes.Status404NotFound);
+        endpoint.ProducesProblem(StatusCodes.Status409Conflict);
+        endpoint.ProducesProblem(StatusCodes.Status422UnprocessableEntity);
         endpoint.RequireAuthorization(policy =>
         {
             policy.RequireRole(Roles.PrincipalInvestigator);

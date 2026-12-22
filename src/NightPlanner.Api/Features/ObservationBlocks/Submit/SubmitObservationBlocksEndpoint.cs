@@ -60,6 +60,9 @@ internal static class SubmitObservationBlocksEndpoint
     {
         RouteHandlerBuilder endpoint = app.MapPost("/api/programs/{programId:int}/observation-blocks", SubmitAsync);
         endpoint.WithTags("Observation blocks");
+        endpoint.ProducesProblem(StatusCodes.Status403Forbidden);
+        endpoint.ProducesProblem(StatusCodes.Status404NotFound);
+        endpoint.ProducesProblem(StatusCodes.Status422UnprocessableEntity);
         endpoint.RequireAuthorization(policy =>
         {
             policy.RequireRole(Roles.PrincipalInvestigator);
