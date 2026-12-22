@@ -30,7 +30,8 @@ internal static class SitesEndpoints
     {
         RouteGroupBuilder group = app.MapGroup("/api/sites").WithTags("Sites");
         group.MapGet("/", GetSitesAsync);
-        group.MapGet("/{id:int}", GetSiteAsync);
+        RouteHandlerBuilder single = group.MapGet("/{id:int}", GetSiteAsync);
+        single.ProducesProblem(StatusCodes.Status404NotFound);
         return app;
     }
 }

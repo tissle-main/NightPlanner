@@ -56,8 +56,10 @@ internal static class ProgramsEndpoints
     public static IEndpointRouteBuilder MapProgramsEndpoints(this IEndpointRouteBuilder app)
     {
         RouteGroupBuilder group = app.MapGroup("/api/programs").WithTags("Programs");
-        group.MapGet("/", GetProgramsAsync);
-        group.MapGet("/{id:int}", GetProgramAsync);
+        RouteHandlerBuilder list = group.MapGet("/", GetProgramsAsync);
+        list.ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+        RouteHandlerBuilder single = group.MapGet("/{id:int}", GetProgramAsync);
+        single.ProducesProblem(StatusCodes.Status404NotFound);
         return app;
     }
 }
