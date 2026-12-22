@@ -5,6 +5,7 @@
     <PackageReference Include="TUnit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\NightPlanner.DataGen\NightPlanner.DataGen.csproj" />
     <ProjectReference Include="..\..\src\NightPlanner.Planning\NightPlanner.Planning.csproj" />
   </ItemGroup>
 </Project>
