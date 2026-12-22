@@ -6,6 +6,7 @@ internal sealed record PlanResponse(
     DateOnly Night,
     string Status,
     string? Strategy,
+    DateTimeOffset? PublishedAt,
     decimal PlanValue,
     IReadOnlyList<PlanAssignmentResponse> Assignments,
     UnscheduledResponse Unscheduled,

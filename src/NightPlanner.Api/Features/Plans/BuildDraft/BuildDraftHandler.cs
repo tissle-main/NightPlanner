@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using NightPlanner.Api.Infrastructure;
 using NightPlanner.Api.Infrastructure.Observability;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.Nights;
@@ -39,10 +40,6 @@ internal sealed partial class BuildDraftHandler(
         decimal planValue,
         double elapsedMs
     );
-    private static DateTimeOffset WholeMinute(DateTimeOffset time)
-    {
-        return time.AddTicks(-(time.Ticks % TimeSpan.TicksPerMinute));
-    }
     #endregion
 
     #region Instance
@@ -78,7 +75,7 @@ internal sealed partial class BuildDraftHandler(
         CancellationToken cancellationToken
     )
     {
-        NightPlan plan = new(nightId, WholeMinute(now), strategy);
+        NightPlan plan = new(nightId, now.ToWholeMinute(), strategy);
         foreach(DraftAssignment assignment in draft.Assignments)
         {
             plan.Assign(assignment.BlockId, assignment.TelescopeId, assignment.InstrumentId, assignment.Start, assignment.End);
