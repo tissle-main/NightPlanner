@@ -44,6 +44,11 @@ internal static class ObservationBlockRequests
         ChangeDependenciesRequest request = new(predecessorIds.Select(id => new RequestedDependency(id, lagMinutes)).ToList());
         return client.PutAsJsonAsync(new Uri(path, UriKind.Relative), request, cancellationToken);
     }
+    public static Task<HttpResponseMessage> WithdrawAsync(this HttpClient client, int blockId, CancellationToken cancellationToken)
+    {
+        Uri uri = new(FormattableString.Invariant($"/api/observation-blocks/{blockId}/withdraw"), UriKind.Relative);
+        return client.PostAsync(uri, content: null, cancellationToken);
+    }
     public static async Task<PageResponse<ObservationBlockResponse>> ListBlocksAsync(
         this HttpClient client,
         string query,
