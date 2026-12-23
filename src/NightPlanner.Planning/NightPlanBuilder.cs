@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using NightPlanner.Planning.Rules;
-using NightPlanner.Planning.Scoring;
 using NightPlanner.Planning.Snapshots;
 using NightPlanner.Planning.Strategies;
 
@@ -34,25 +33,14 @@ public static class NightPlanBuilder
         }
         IReadOnlyList<PlannedAssignment> assignments = plan.Assignments;
         return new NightPlanDraft(
-            Assignments: assignments.Select(ToDraft).ToList(),
+            Assignments: assignments.Select(conditions.ToDraft).ToList(),
             Unscheduled: unscheduled,
-            PlanValue: ObservationScore.PlanValue(assignments.Select(a => (conditions.ScoreOf(a.Block), a.Block.DurationMinutes)))
+            PlanValue: conditions.PlanValueOf(assignments)
         );
 
         IEnumerable<PlanningBlock> Unplanned()
         {
             return snapshot.Blocks.Where(b => plan.Find(b.Id) is null).OrderBy(b => b.Id);
-        }
-
-        DraftAssignment ToDraft(PlannedAssignment assignment)
-        {
-            return new DraftAssignment(
-                BlockId: assignment.Block.Id,
-                TelescopeId: assignment.Slot.TelescopeId,
-                InstrumentId: assignment.Slot.InstrumentId,
-                Start: conditions.TimeOf(assignment.Start),
-                End: conditions.TimeOf(assignment.End)
-            );
         }
     }
 }

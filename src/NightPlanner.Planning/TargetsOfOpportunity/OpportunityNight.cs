@@ -1,6 +1,5 @@
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Planning.Rules;
-using NightPlanner.Planning.Scoring;
 using NightPlanner.Planning.Snapshots;
 using NightPlanner.Planning.Strategies;
 
@@ -90,20 +89,6 @@ internal sealed class OpportunityNight
         }
         return BlockingRule.Find(this.block, slots, Rules, this.plan)?.UnscheduledReason ?? RejectionReasons.InstrumentUnavailable;
     }
-    private DraftAssignment ToDraft(PlannedAssignment assignment)
-    {
-        return new DraftAssignment(
-            BlockId: assignment.Block.Id,
-            TelescopeId: assignment.Slot.TelescopeId,
-            InstrumentId: assignment.Slot.InstrumentId,
-            Start: this.conditions.TimeOf(assignment.Start),
-            End: this.conditions.TimeOf(assignment.End)
-        );
-    }
-    private decimal ValueOf(IEnumerable<PlannedAssignment> assignments)
-    {
-        return ObservationScore.PlanValue(assignments.Select(a => (this.conditions.ScoreOf(a.Block), a.Block.DurationMinutes)));
-    }
     public OpportunityPlacement Place(Displacement chosen, CancellationToken cancellationToken)
     {
         PlannedAssignment added = new(this.block, chosen.Slot, chosen.Start, chosen.Start + this.block.DurationMinutes);
@@ -119,8 +104,8 @@ internal sealed class OpportunityNight
         HashSet<int> overlappedIds = overlapped.Select(a => a.Block.Id).ToHashSet();
         return new OpportunityPlacement(
             NightDate: this.conditions.Snapshot.NightDate,
-            Assignment: ToDraft(added),
-            DisplacedValue: ValueOf(displaced),
+            Assignment: this.conditions.ToDraft(added),
+            DisplacedValue: this.conditions.PlanValueOf(displaced),
             Displaced: displaced.Select(ToDisplaced).ToList()
         );
 
@@ -128,10 +113,10 @@ internal sealed class OpportunityNight
         {
             PlannedAssignment? replacement = this.plan.Find(previous.Block.Id);
             return new DisplacedAssignment(
-                Previous: ToDraft(previous),
-                Value: ValueOf([previous]),
+                Previous: this.conditions.ToDraft(previous),
+                Value: this.conditions.PlanValueOf([previous]),
                 Overlaps: overlappedIds.Contains(previous.Block.Id),
-                Replacement: replacement is null ? null : ToDraft(replacement)
+                Replacement: replacement is null ? null : this.conditions.ToDraft(replacement)
             );
         }
     }

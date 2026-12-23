@@ -15,7 +15,7 @@ internal sealed class WeatherRule : StartRule
     #region Base
     public override string Code
     {
-        get => "I4";
+        get => RuleCodes.Weather;
     }
     public override string? UnscheduledReason
     {

@@ -10,23 +10,6 @@ internal static class PlanOracle
     {
         return snapshot.VisibilityWindows.Any(w => w.TargetId == block.TargetId && w.Start <= assignment.Start && assignment.End <= w.End);
     }
-    private static bool HasWeather(PlanningSnapshot snapshot, PlanningBlock block, DraftAssignment assignment)
-    {
-        for(DateTimeOffset minute = assignment.Start; minute < assignment.End; minute = minute.AddMinutes(1))
-        {
-            WeatherForecastHour? hour = snapshot.Weather.SingleOrDefault(w => w.Start <= minute && minute < w.Start.AddHours(1));
-            if(!Allows(hour, block))
-            {
-                return false;
-            }
-        }
-        return true;
-
-        static bool Allows(WeatherForecastHour? hour, PlanningBlock block)
-        {
-            return hour is { Humidity: <= 85m, WindSpeed: <= 15m } && hour.CloudCover <= block.MaxCloudCover && hour.Seeing <= block.MaxSeeing;
-        }
-    }
     private static bool FollowsPredecessors(PlanningBlock block, DraftAssignment assignment, IReadOnlyList<DraftAssignment> others)
     {
         return block.Dependencies.All(d =>
@@ -111,6 +94,24 @@ internal static class PlanOracle
         return instrument is not null && block.RequiredCapabilities.All(c => instrument.Capabilities.Contains(c));
     }
 
+    public static bool HasWeather(PlanningSnapshot snapshot, DraftAssignment assignment)
+    {
+        PlanningBlock block = snapshot.Blocks.Single(b => b.Id == assignment.BlockId);
+        for(DateTimeOffset minute = assignment.Start; minute < assignment.End; minute = minute.AddMinutes(1))
+        {
+            WeatherForecastHour? hour = snapshot.Weather.SingleOrDefault(w => w.Start <= minute && minute < w.Start.AddHours(1));
+            if(!Allows(hour, block))
+            {
+                return false;
+            }
+        }
+        return true;
+
+        static bool Allows(WeatherForecastHour? hour, PlanningBlock block)
+        {
+            return hour is { Humidity: <= 85m, WindSpeed: <= 15m } && hour.CloudCover <= block.MaxCloudCover && hour.Seeing <= block.MaxSeeing;
+        }
+    }
     public static bool IsAllowed(PlanningSnapshot snapshot, DraftAssignment assignment, IReadOnlyList<DraftAssignment> others)
     {
         //Checks the rules of section 3 directly, minute by minute and pair by pair, without the code under test.
@@ -139,7 +140,7 @@ internal static class PlanOracle
         {
             return false;
         }
-        return IsVisible(snapshot, block, assignment) && HasWeather(snapshot, block, assignment);
+        return IsVisible(snapshot, block, assignment) && HasWeather(snapshot, assignment);
     }
     public static bool IsValid(PlanningSnapshot snapshot, IReadOnlyList<DraftAssignment> plan)
     {
