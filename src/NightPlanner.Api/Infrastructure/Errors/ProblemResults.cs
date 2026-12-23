@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using NightPlanner.Domain.Common;
 using NightPlanner.Planning.Rules;
+using NightPlanner.Planning.TargetsOfOpportunity;
 
 namespace NightPlanner.Api.Infrastructure.Errors;
 
@@ -12,6 +13,8 @@ internal static class ProblemResults
     public const string ErrorsExtension = "errors";
     public const string PlanConflictCode = "plan_conflict";
     public const string ViolationsExtension = "violations";
+    public const string TooNotPlaceableCode = "too_not_placeable";
+    public const string TelescopesExtension = "telescopes";
 
     private static ProblemHttpResult Create(
         int statusCode,
@@ -79,6 +82,19 @@ internal static class ProblemResults
             extensions: new Dictionary<string, object?>
             {
                 [ViolationsExtension] = violations.Select(v => new PlanViolation(v.Rule, v.BlockId, v.ConflictsWith, v.Message)).ToList(),
+            }
+        );
+    }
+    public static ProblemHttpResult TooNotPlaceable(IReadOnlyList<TelescopeRejection> rejections)
+    {
+        return Create(
+            statusCode: StatusCodes.Status422UnprocessableEntity,
+            title: "The target of opportunity cannot be placed",
+            code: TooNotPlaceableCode,
+            detail: "No telescope of the site has a suitable interval. See the telescopes list.",
+            extensions: new Dictionary<string, object?>
+            {
+                [TelescopesExtension] = rejections.Select(r => new TelescopeProblem(r.TelescopeId, r.NightDate, r.Reason)).ToList(),
             }
         );
     }

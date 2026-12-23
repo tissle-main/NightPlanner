@@ -6,6 +6,7 @@ using NightPlanner.Api.Features.Plans;
 using NightPlanner.Api.Features.Programs;
 using NightPlanner.Api.Features.ScheduleImports;
 using NightPlanner.Api.Features.Sites;
+using NightPlanner.Api.Features.TargetsOfOpportunity;
 using NightPlanner.Api.Features.Telescopes;
 using NightPlanner.Api.Infrastructure.Errors;
 using NightPlanner.Api.Infrastructure.Health;
@@ -22,6 +23,7 @@ builder.Services.AddErrorHandling();
 builder.Services.AddApiSecurity(builder.Configuration);
 builder.Services.AddObservationBlocks();
 builder.Services.AddPlans();
+builder.Services.AddTargetsOfOpportunity();
 builder.Services.AddScheduleImports();
 builder.Services.AddOpenApi(options =>
 {
@@ -64,6 +66,7 @@ app.MapInstrumentsEndpoints();
 app.MapProgramsEndpoints();
 app.MapObservationBlocksEndpoints();
 app.MapPlansEndpoints();
+app.MapTargetsOfOpportunityEndpoints();
 app.MapScheduleImportsEndpoints();
 
 await app.RunAsync();
