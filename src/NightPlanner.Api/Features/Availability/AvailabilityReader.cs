@@ -1,0 +1,155 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using NightPlanner.Api.Persistence;
+using NightPlanner.Domain.Common;
+using NightPlanner.Domain.Nights;
+using NightPlanner.Domain.Plans;
+using NightPlanner.Domain.Targets;
+using NightPlanner.Domain.Weather;
+using NightPlanner.Planning;
+using NightPlanner.Planning.Availability;
+using NightPlanner.Planning.Snapshots;
+
+namespace NightPlanner.Api.Features.Availability;
+
+internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisTimeProvider)
+{
+    #region Static
+    private const int FirstBatchNights = 6;
+    private const int MaxBatchNights = 48;
+
+    private static List<PlanningTelescope> TelescopesOf(Night night, Dictionary<int, PlanningInstrument> instruments)
+    {
+        //The change-over does not affect free time, so the telescopes themselves are not read.
+        IEnumerable<InstrumentInstallation> suitable = night.Installations.Where(i => instruments.ContainsKey(i.InstrumentId));
+        IEnumerable<PlanningTelescope> telescopes = suitable.GroupBy(i => i.TelescopeId).Select(
+            g => new PlanningTelescope(g.Key, ChangeOverMinutes: 0, g.Select(i => instruments[i.InstrumentId]).ToList())
+        );
+        return telescopes.ToList();
+    }
+    #endregion
+
+    #region Instance
+    private async Task<Dictionary<int, PlanningInstrument>> LoadInstrumentsAsync(
+        IReadOnlyList<string> required,
+        CancellationToken cancellationToken
+    )
+    {
+        IQueryable<PlanningInstrument> all = thisDb.Instruments.Select(i => new PlanningInstrument(i.Id, i.Capabilities));
+        List<PlanningInstrument> instruments = await all.ToListAsync(cancellationToken);
+        return instruments.Where(i => Capabilities.Covers(i.Capabilities, required)).ToDictionary(i => i.Id);
+    }
+    private async Task<List<Night>> LoadNightsAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        IReadOnlyCollection<int> instrumentIds,
+        CancellationToken cancellationToken
+    )
+    {
+        IQueryable<Night> nights = thisDb.Nights.AsNoTracking().Where(
+            n => n.End > from && n.Start < to && n.Installations.Any(i => instrumentIds.Contains(i.InstrumentId))
+        );
+        return await nights.OrderBy(n => n.Start).ThenBy(n => n.Id).ToListAsync(cancellationToken);
+    }
+    private async Task<ILookup<int, DraftAssignment>> LoadOccupiedAsync(int[] nightIds, CancellationToken cancellationToken)
+    {
+        IQueryable<NightPlan> plans = thisDb.NightPlans.Where(p => p.Status == NightPlanStatus.Published && nightIds.Contains(p.NightId));
+        var occupied = plans.SelectMany(
+            collectionSelector: p => p.Assignments,
+            resultSelector: static (p, a) => new { p.NightId, a.ObservationBlockId, a.TelescopeId, a.InstrumentId, a.Start, a.End }
+        );
+        var loaded = await occupied.ToListAsync(cancellationToken);
+        return loaded.ToLookup(
+            keySelector: a => a.NightId,
+            elementSelector: a => new DraftAssignment(a.ObservationBlockId, a.TelescopeId, a.InstrumentId, a.Start, a.End)
+        );
+    }
+    private async Task<ILookup<int, WeatherForecastHour>> LoadWeatherAsync(Night[] nights, CancellationToken cancellationToken)
+    {
+        //Forecast intervals last an hour, so the one that covers the start of a night begins less than an hour before it.
+        int[] siteIds = nights.Select(n => n.SiteId).Distinct().ToArray();
+        DateTimeOffset from = nights.Min(n => n.Start).AddHours(-1);
+        DateTimeOffset to = nights.Max(n => n.End);
+        IQueryable<WeatherForecastHour> hours = thisDb.WeatherForecastHours.AsNoTracking().Where(
+            w => siteIds.Contains(w.SiteId) && w.Start > from && w.Start < to
+        );
+        List<WeatherForecastHour> loaded = await hours.ToListAsync(cancellationToken);
+        return loaded.ToLookup(w => w.SiteId);
+    }
+    private async Task<ILookup<int, VisibilityWindow>> LoadVisibilityAsync(int[] nightIds, int? targetId, CancellationToken cancellationToken)
+    {
+        if(targetId is not int requested)
+        {
+            return Enumerable.Empty<VisibilityWindow>().ToLookup(w => w.NightId);
+        }
+        IQueryable<VisibilityWindow> windows = thisDb.VisibilityWindows.AsNoTracking().Where(
+            w => w.TargetId == requested && nightIds.Contains(w.NightId)
+        );
+        List<VisibilityWindow> loaded = await windows.ToListAsync(cancellationToken);
+        return loaded.ToLookup(w => w.NightId);
+    }
+    private async Task<List<FreeIntervalResponse>> FindAsync(
+        Night[] nights,
+        AvailabilityRequest request,
+        Dictionary<int, PlanningInstrument> instruments,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        int[] nightIds = nights.Select(n => n.Id).ToArray();
+        ILookup<int, DraftAssignment> occupied = await LoadOccupiedAsync(nightIds, cancellationToken);
+        ILookup<int, WeatherForecastHour> weather = await LoadWeatherAsync(nights, cancellationToken);
+        ILookup<int, VisibilityWindow> visibility = await LoadVisibilityAsync(nightIds, request.TargetId, cancellationToken);
+
+        List<FreeIntervalResponse> found = [];
+        foreach(Night night in nights)
+        {
+            PlanningSnapshot snapshot = new(
+                NightDate: night.Date,
+                Night: night.Interval,
+                Now: now,
+                Telescopes: TelescopesOf(night, instruments),
+                Weather: weather[night.SiteId].Where(w => w.Start < night.End && w.End > night.Start).ToList(),
+                VisibilityWindows: visibility[night.Id].ToList(),
+                Programs: [],
+                Blocks: []
+            );
+            IReadOnlyList<FreeInterval> free = AvailabilitySearch.Find(new PublishedNight(snapshot, occupied[night.Id].ToList()), request);
+            found.AddRange(free.Select(f => new FreeIntervalResponse(night.SiteId, f.TelescopeId, f.InstrumentId, f.Start, f.End)));
+        }
+        return found;
+    }
+    public async Task<AvailabilityResponse> ReadAsync(AvailabilityRequest request, int limit, CancellationToken cancellationToken)
+    {
+        //One snapshot for all queries: otherwise a plan could be combined with a forecast that has already replaced it.
+        await using IDbContextTransaction transaction = await thisDb.Database.BeginTransactionAsync(
+            isolationLevel: IsolationLevel.RepeatableRead,
+            cancellationToken: cancellationToken
+        );
+        DateTimeOffset now = thisTimeProvider.GetUtcNow();
+        DateTimeOffset from = request.From > now ? request.From : now;
+        Dictionary<int, PlanningInstrument> instruments = await LoadInstrumentsAsync(request.RequiredCapabilities, cancellationToken);
+        List<Night> nights = await LoadNightsAsync(from, request.To, instruments.Keys, cancellationToken);
+
+        List<FreeIntervalResponse> found = [];
+        int batchSize = FirstBatchNights;
+        int read = 0;
+        while(NeedsNextBatch())
+        {
+            Night[] batch = nights.Skip(read).Take(batchSize).ToArray();
+            found.AddRange(await FindAsync(batch, request, instruments, now, cancellationToken));
+            read += batch.Length;
+            batchSize = Math.Min(batchSize * 2, MaxBatchNights);
+        }
+        IEnumerable<FreeIntervalResponse> ordered = found.OrderBy(f => f.Start).ThenBy(f => f.TelescopeId).ThenBy(f => f.InstrumentId);
+        return new AvailabilityResponse(ordered.Take(limit).ToList());
+
+        bool NeedsNextBatch()
+        {
+            //Nights are ordered by start, so the rest of them cannot give an interval that begins earlier than the next night.
+            return read < nights.Count && found.Count(f => f.Start < nights[read].Start) < limit;
+        }
+    }
+    #endregion
+}

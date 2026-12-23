@@ -9,6 +9,7 @@ public sealed class ErrorContractTests(ApiFactory thisFactory)
     [Test]
     [Arguments("/api/auth/demo-users", "get", "200")]
     [Arguments("/api/auth/token", "post", "200,422")]
+    [Arguments("/api/availability", "get", "200,403,404,422")]
     [Arguments("/api/instruments", "get", "200")]
     [Arguments("/api/instruments/{id}", "get", "200,404")]
     [Arguments("/api/sites", "get", "200")]
