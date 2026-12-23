@@ -32,11 +32,16 @@ internal sealed record PlanScenario(
 
     public static readonly DateTimeOffset Dusk = new(2099, 3, 14, 22, 0, 0, TimeSpan.Zero);
 
-    public static async Task<PlanScenario> CreateAsync(ApiFactory factory, CancellationToken cancellationToken, DateTimeOffset? dusk = null)
+    public static async Task<PlanScenario> CreateAsync(
+        ApiFactory factory,
+        CancellationToken cancellationToken,
+        DateTimeOffset? dusk = null,
+        string? sharedCapability = null
+    )
     {
         //The capability is unique, so the planner does not see the blocks of other tests.
         string suffix = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
-        string capability = $"camera-{suffix}";
+        string capability = sharedCapability ?? $"camera-{suffix}";
 
         //The default night is far in the future, so that the tests do not depend on the current date.
         DateTimeOffset start = dusk ?? Dusk;

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NightPlanner.Api.Features.Auth;
+using NightPlanner.Api.Features.Availability;
 using NightPlanner.Api.Features.Instruments;
 using NightPlanner.Api.Features.ObservationBlocks;
 using NightPlanner.Api.Features.Plans;
@@ -26,6 +27,7 @@ builder.Services.AddApiSecurity(builder.Configuration);
 builder.Services.AddObservationBlocks();
 builder.Services.AddPlans();
 builder.Services.AddTargetsOfOpportunity();
+builder.Services.AddAvailability();
 builder.Services.AddScheduleImports();
 builder.Services.AddJobs(builder.Configuration);
 builder.Services.AddWeatherUpdates();
@@ -71,6 +73,7 @@ app.MapProgramsEndpoints();
 app.MapObservationBlocksEndpoints();
 app.MapPlansEndpoints();
 app.MapTargetsOfOpportunityEndpoints();
+app.MapAvailabilityEndpoints();
 app.MapScheduleImportsEndpoints();
 app.MapWeatherUpdatesEndpoints();
 
