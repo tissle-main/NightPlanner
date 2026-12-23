@@ -53,7 +53,7 @@ internal sealed partial class ChangeAssignmentsHandler(
     {
         Assignment current = opened.Plan.AssignmentOf(moved.ObId!.Value);
         ObservationBlock block = opened.Blocks[current.ObservationBlockId];
-        block.RequireNotStarted();
+        block.RequireMovable();
         DateTimeOffset start = moved.Start ?? current.Start;
         opened.Plan.Move(
             observationBlockId: block.Id,

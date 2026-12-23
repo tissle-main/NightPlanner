@@ -95,7 +95,7 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
     {
         List<PlanningBlock> blocks = await LoadBlocksAsync(source, site, cancellationToken);
 
-        int[] programIds = blocks.Select(b => b.ProgramId).Distinct().ToArray();
+        int[] programIds = blocks.Select(b => b.ProgramId).OfType<int>().Distinct().ToArray();
         IQueryable<ScienceProgram> programs = thisDb.Programs.AsNoTracking().Where(p => programIds.Contains(p.Id));
         List<ScienceProgram> loadedPrograms = await programs.ToListAsync(cancellationToken);
         IQueryable<VisibilityWindow> windows = thisDb.VisibilityWindows.AsNoTracking().Where(w => w.NightId == night.Id);
@@ -123,7 +123,7 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
         //Only drops blocks that no installed instrument can take; whether one instrument covers everything is decided by rule I5.
         List<string> available = telescopes.SelectMany(t => t.InstalledInstruments).SelectMany(i => i.Capabilities).Distinct().ToList();
         IQueryable<ObservationBlock> candidates = thisDb.ObservationBlocks.AsNoTracking().Where(
-            o => o.Status == ObservationBlockStatus.Pending && o.RequiredCapabilities.All(c => available.Contains(c))
+            o => o.Status == ObservationBlockStatus.Pending && o.ProgramId != null && o.RequiredCapabilities.All(c => available.Contains(c))
         );
         return await LoadAsync(site, night, telescopes, candidates, now, cancellationToken);
     }

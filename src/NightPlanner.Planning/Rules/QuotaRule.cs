@@ -28,7 +28,7 @@ internal sealed class QuotaRule : StartRule
     }
     public override StartWindows Restrict(PlanningBlock block, InstrumentSlot slot, PlanState plan, StartWindows starts)
     {
-        int remaining = plan.Conditions.Program(block.ProgramId).RemainingMinutes;
+        int remaining = plan.Conditions.Program(block.ProgramId!.Value).RemainingMinutes;
         bool fits = plan.MinutesOfOthers(block) + block.DurationMinutes <= remaining;
         return fits ? starts : StartWindows.None;
     }

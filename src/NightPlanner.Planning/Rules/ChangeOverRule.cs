@@ -19,7 +19,7 @@ internal sealed class ChangeOverRule : SeparationRule
     protected override IReadOnlyList<PlannedAssignment> Neighbours(InstrumentSlot slot, PlanState plan)
     {
         //Checking every assignment is the same as checking adjacent ones: a farther one with another instrument is separated
-        //by at least the change-over that happens somewhere between them.
+        //by at least the change-over that happens somewhere between them. Targets of opportunity are the exception, see the base class.
         return plan.OnTelescope(slot.TelescopeId);
     }
     protected override StartRange? ForbiddenStarts(

@@ -159,7 +159,7 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .HasColumnType("numeric")
                         .HasColumnName("max_seeing");
 
-                    b.Property<int>("ProgramId")
+                    b.Property<int?>("ProgramId")
                         .HasColumnType("integer")
                         .HasColumnName("program_id");
 
@@ -207,6 +207,8 @@ namespace NightPlanner.Api.Persistence.Migrations
                             t.HasCheckConstraint("ck_observation_blocks_max_cloud_cover", "max_cloud_cover BETWEEN 0 AND 100");
 
                             t.HasCheckConstraint("ck_observation_blocks_max_seeing", "max_seeing > 0");
+
+                            t.HasCheckConstraint("ck_observation_blocks_owner", "program_id IS NOT NULL OR earliest_start IS NOT NULL");
 
                             t.HasCheckConstraint("ck_observation_blocks_start_window", "(earliest_start IS NULL) = (latest_start IS NULL) AND earliest_start <= latest_start");
                         });
@@ -651,7 +653,6 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ProgramId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_observation_blocks_programs_program_id");
 
                     b.HasOne("NightPlanner.Domain.Targets.Target", null)

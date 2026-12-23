@@ -18,6 +18,7 @@ internal static class ObservationBlockProjection
                 EarliestStart: o.EarliestStart,
                 LatestStart: o.LatestStart,
                 TimeCritical: o.EarliestStart != null,
+                IsToo: o.ProgramId == null,
                 Status: o.Status,
                 LastReturnReason: o.LastReturnReason,
                 FailedAttempts: o.FailedAttempts,

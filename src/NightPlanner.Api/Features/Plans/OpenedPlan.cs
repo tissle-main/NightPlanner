@@ -14,8 +14,8 @@ internal sealed record OpenedPlan(
     IReadOnlyDictionary<int, ScienceProgram> Programs
 )
 {
-    public ScienceProgram ProgramOf(ObservationBlock block)
+    public ScienceProgram? ProgramOf(ObservationBlock block)
     {
-        return Programs[block.ProgramId];
+        return block.ProgramId is int programId ? Programs[programId] : null;
     }
 }

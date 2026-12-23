@@ -25,7 +25,7 @@ internal static class ChangeDependenciesEndpoint
         CancellationToken cancellationToken
     )
     {
-        IQueryable<int?> owningProgramIds = db.ObservationBlocks.Where(o => o.Id == id).Select(o => (int?)o.ProgramId);
+        IQueryable<int?> owningProgramIds = db.ObservationBlocks.Where(o => o.Id == id).Select(o => o.ProgramId);
         int? programId = await owningProgramIds.SingleOrDefaultAsync(cancellationToken);
         if(programId is null)
         {

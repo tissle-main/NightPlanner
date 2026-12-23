@@ -23,6 +23,10 @@ internal sealed class RuleSet(IReadOnlyList<IPlanningRule> rules)
         ]
     );
 
+    private static bool Applies(IPlanningRule rule, PlanningBlock block)
+    {
+        return rule.AppliesToTargetOfOpportunity || !block.IsTargetOfOpportunity;
+    }
     private static StartWindows Restrict(
         List<IPlanningRule> applied,
         PlanningBlock block,
@@ -31,7 +35,7 @@ internal sealed class RuleSet(IReadOnlyList<IPlanningRule> rules)
         StartWindows starts
     )
     {
-        foreach(IPlanningRule rule in applied)
+        foreach(IPlanningRule rule in applied.Where(r => Applies(r, block)))
         {
             if(starts.IsEmpty)
             {
@@ -44,13 +48,16 @@ internal sealed class RuleSet(IReadOnlyList<IPlanningRule> rules)
     #endregion
 
     #region Instance
+    private readonly IReadOnlyList<IPlanningRule> rules = rules;
     private readonly List<IPlanningRule> fixedRules = rules.Where(r => !r.DependsOnPlan).ToList();
     private readonly List<IPlanningRule> planRules = rules.Where(r => r.DependsOnPlan).ToList();
     private readonly List<IPlanningRule> ownPlanRules = rules.Where(r => r.DependsOnPlan && r is not SeparationRule).ToList();
     private readonly List<SeparationRule> separationRules = rules.OfType<SeparationRule>().ToList();
 
-    public IReadOnlyList<IPlanningRule> Rules { get; } = rules;
-
+    public IEnumerable<IPlanningRule> RulesFor(PlanningBlock block)
+    {
+        return this.rules.Where(r => Applies(r, block));
+    }
     public StartWindows RestrictByConditions(PlanningBlock block, InstrumentSlot slot, PlanState plan)
     {
         return Restrict(this.fixedRules, block, slot, plan, StartWindows.Any);
@@ -66,11 +73,11 @@ internal sealed class RuleSet(IReadOnlyList<IPlanningRule> rules)
     }
     public IReadOnlyList<Separation> SeparationsOf(PlanningBlock block, InstrumentSlot slot, PlanState plan)
     {
-        return this.separationRules.SelectMany(r => r.SeparationsOf(block, slot, plan)).ToList();
+        return this.separationRules.Where(r => Applies(r, block)).SelectMany(r => r.SeparationsOf(block, slot, plan)).ToList();
     }
     public IReadOnlyList<RuleViolation> Check(PlanState plan)
     {
-        return plan.Assignments.SelectMany(a => Rules.SelectMany(r => r.Check(a, plan))).ToList();
+        return plan.Assignments.SelectMany(a => RulesFor(a.Block).SelectMany(r => r.Check(a, plan))).ToList();
     }
     #endregion
 }

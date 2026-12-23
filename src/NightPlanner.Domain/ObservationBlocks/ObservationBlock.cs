@@ -6,7 +6,7 @@ using NightPlanner.Domain.Sites;
 namespace NightPlanner.Domain.ObservationBlocks;
 
 public sealed class ObservationBlock(
-    int programId,
+    int? programId,
     int targetId,
     int durationMinutes,
     IReadOnlyList<string> requiredCapabilities,
@@ -22,6 +22,19 @@ public sealed class ObservationBlock(
     public const int MaxDurationMinutes = 480;
     public const int MaxFailedAttempts = 3;
 
+    private static int? RequireOwner(int? programId, DateTimeOffset? earliestStart)
+    {
+        if(IsMissingWindow(programId, earliestStart))
+        {
+            throw new DomainException(ErrorCodes.ObStartWindowIncomplete, "A target of opportunity must have an execution window.");
+        }
+        return programId;
+
+        static bool IsMissingWindow(int? programId, DateTimeOffset? earliestStart)
+        {
+            return programId is null && earliestStart is null;
+        }
+    }
     private static DateTimeOffset? RequireEarliestStart(DateTimeOffset? earliestStart, DateTimeOffset? latestStart)
     {
         if(earliestStart.HasValue != latestStart.HasValue)
@@ -47,13 +60,50 @@ public sealed class ObservationBlock(
         }
         return latestStart;
     }
+    public static ObservationBlock CreateTargetOfOpportunity(
+        int targetId,
+        int durationMinutes,
+        IReadOnlyList<string> requiredCapabilities,
+        decimal maxCloudCover,
+        decimal maxSeeing,
+        DateTimeOffset windowStart,
+        DateTimeOffset deadline,
+        DateTimeOffset submittedAt
+    )
+    {
+        Guard.InRange(durationMinutes, MinDurationMinutes, MaxDurationMinutes, ErrorCodes.ObDurationInvalid, "Duration minutes");
+        Guard.UtcMinute(windowStart, nameof(windowStart));
+        Guard.UtcMinute(deadline, nameof(deadline));
+        if(IsTooShort(windowStart, deadline, durationMinutes))
+        {
+            throw new DomainException(ErrorCodes.TooWindowTooShort, "The window from its start to the deadline is shorter than the duration.");
+        }
+
+        //The block fits into the window exactly when it starts in this range.
+        return new ObservationBlock(
+            programId: null,
+            targetId: targetId,
+            durationMinutes: durationMinutes,
+            requiredCapabilities: requiredCapabilities,
+            maxCloudCover: maxCloudCover,
+            maxSeeing: maxSeeing,
+            earliestStart: windowStart,
+            latestStart: deadline.AddMinutes(-durationMinutes),
+            submittedAt: submittedAt
+        );
+
+        static bool IsTooShort(DateTimeOffset windowStart, DateTimeOffset deadline, int durationMinutes)
+        {
+            return (deadline - windowStart).TotalMinutes < durationMinutes;
+        }
+    }
     #endregion
 
     #region Instance
     private readonly List<Dependency> dependencies = [];
 
     public int Id { get; internal init; }
-    public int ProgramId { get; private set; } = programId;
+    public int? ProgramId { get; private set; } = RequireOwner(programId, earliestStart);
     public int TargetId { get; private set; } = targetId;
     public int DurationMinutes { get; private set; } = Guard.InRange(
         value: durationMinutes,
@@ -86,6 +136,10 @@ public sealed class ObservationBlock(
     {
         get => EarliestStart is not null;
     }
+    public bool IsTargetOfOpportunity
+    {
+        get => ProgramId is null;
+    }
     public IReadOnlyList<Dependency> Dependencies
     {
         get => this.dependencies;
@@ -102,11 +156,31 @@ public sealed class ObservationBlock(
             );
         }
     }
-    private void RequireProgram(ScienceProgram program)
+    private void RequireProgram(ScienceProgram? program)
     {
-        if(program.Id != ProgramId)
+        //Only a target of opportunity has no program, so no other block can change its status without the quota.
+        if(program?.Id != ProgramId)
         {
-            throw new DomainException(ErrorCodes.ObProgramMismatch, $"Observation block {Id} belongs to program {ProgramId}, not {program.Id}.");
+            throw new DomainException(
+                code: ErrorCodes.ObProgramMismatch,
+                message: $"Observation block {Id} belongs to {Describe(ProgramId)}, not to {Describe(program?.Id)}."
+            );
+        }
+
+        static string Describe(int? programId)
+        {
+            return programId is null ? "no program" : $"program {programId}";
+        }
+    }
+    private void RequireReplaceable()
+    {
+        if(IsTargetOfOpportunity)
+        {
+            throw new DomainException(
+                code: ErrorCodes.TooFixed,
+                message: $"Observation block {Id} is a target of opportunity and keeps its place in the plan.",
+                kind: DomainErrorKind.Conflict
+            );
         }
     }
     private void RequireEligible(ObservationBlock predecessor)
@@ -115,7 +189,7 @@ public sealed class ObservationBlock(
         {
             throw new DomainException(ErrorCodes.DependencySelf, $"Observation block {Id} cannot depend on itself.");
         }
-        if(predecessor.ProgramId != ProgramId)
+        if(IsOutsideProgram())
         {
             throw new DomainException(ErrorCodes.DependencyOtherProgram, $"Predecessor {predecessor.Id} belongs to another program.");
         }
@@ -136,6 +210,11 @@ public sealed class ObservationBlock(
             return ReferenceEquals(predecessor, this) || (Id != 0 && predecessor.Id == Id);
         }
 
+        bool IsOutsideProgram()
+        {
+            return IsTargetOfOpportunity || predecessor.ProgramId != ProgramId;
+        }
+
         static bool IsUnavailable(ObservationBlockStatus status)
         {
             return status is ObservationBlockStatus.Withdrawn
@@ -144,11 +223,11 @@ public sealed class ObservationBlock(
                 or ObservationBlockStatus.Missed;
         }
     }
-    private void ReleaseIfScheduled(ScienceProgram program)
+    private void ReleaseIfScheduled(ScienceProgram? program)
     {
         if(Status == ObservationBlockStatus.Scheduled)
         {
-            program.Release(DurationMinutes);
+            program?.Release(DurationMinutes);
         }
     }
 
@@ -191,18 +270,19 @@ public sealed class ObservationBlock(
             return this.dependencies.Find(d => d.PredecessorId == predecessorId && d.LagMinutes == lagMinutes);
         }
     }
-    public void Schedule(ScienceProgram program)
+    public void Schedule(ScienceProgram? program)
     {
         RequireStatus("schedule", ObservationBlockStatus.Pending);
         RequireProgram(program);
-        program.Reserve(DurationMinutes);
+        program?.Reserve(DurationMinutes);
         Status = ObservationBlockStatus.Scheduled;
     }
-    public void RequireNotStarted()
+    public void RequireMovable()
     {
+        RequireReplaceable();
         RequireStatus("move", ObservationBlockStatus.Scheduled);
     }
-    public void ReturnToPending(ScienceProgram program, ReturnReason reason)
+    public void ReturnToPending(ScienceProgram? program, ReturnReason reason)
     {
         RequireStatus("return to pending", ObservationBlockStatus.Scheduled);
         RequireProgram(program);
@@ -211,7 +291,11 @@ public sealed class ObservationBlock(
         {
             throw new DomainException(ErrorCodes.ObReturnReasonInvalid, "A failure is recorded with Fail.");
         }
-        program.Release(DurationMinutes);
+        if(reason is ReturnReason.Preempted or ReturnReason.Removed)
+        {
+            RequireReplaceable();
+        }
+        program?.Release(DurationMinutes);
         LastReturnReason = reason;
         Status = ObservationBlockStatus.Pending;
     }
@@ -221,7 +305,7 @@ public sealed class ObservationBlock(
         StartedAt = Guard.UtcMinute(startedAt, nameof(startedAt));
         Status = ObservationBlockStatus.InProgress;
     }
-    public void Complete(ScienceProgram program, DateTimeOffset completedAt)
+    public void Complete(ScienceProgram? program, DateTimeOffset completedAt)
     {
         RequireStatus("complete", ObservationBlockStatus.InProgress);
         RequireProgram(program);
@@ -233,28 +317,28 @@ public sealed class ObservationBlock(
                 message: string.Create(CultureInfo.InvariantCulture, $"Observation block {Id} cannot complete before it started at {StartedAt:O}.")
             );
         }
-        program.Consume(DurationMinutes);
+        program?.Consume(DurationMinutes);
         CompletedAt = completedAt;
         Status = ObservationBlockStatus.Completed;
     }
-    public void Fail(ScienceProgram program)
+    public void Fail(ScienceProgram? program)
     {
         RequireStatus("fail", ObservationBlockStatus.InProgress);
         RequireProgram(program);
-        program.Release(DurationMinutes);
+        program?.Release(DurationMinutes);
         FailedAttempts++;
         StartedAt = null;
         LastReturnReason = ReturnReason.Failed;
         Status = FailedAttempts < MaxFailedAttempts ? ObservationBlockStatus.Pending : ObservationBlockStatus.Abandoned;
     }
-    public void Withdraw(ScienceProgram program)
+    public void Withdraw(ScienceProgram? program)
     {
         RequireStatus("withdraw", ObservationBlockStatus.Pending, ObservationBlockStatus.Scheduled);
         RequireProgram(program);
         ReleaseIfScheduled(program);
         Status = ObservationBlockStatus.Withdrawn;
     }
-    public void Cancel(ScienceProgram program)
+    public void Cancel(ScienceProgram? program)
     {
         RequireStatus("cancel", ObservationBlockStatus.Pending, ObservationBlockStatus.Scheduled);
         RequireProgram(program);

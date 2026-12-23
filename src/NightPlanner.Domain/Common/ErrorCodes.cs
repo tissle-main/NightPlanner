@@ -59,4 +59,6 @@ public static class ErrorCodes
     public const string TelescopeSlewRateInvalid = "telescope_slew_rate_invalid";
     public const string TimeNotUtc = "time_not_utc";
     public const string TimeNotWholeMinute = "time_not_whole_minute";
+    public const string TooFixed = "too_fixed";
+    public const string TooWindowTooShort = "too_window_too_short";
 }

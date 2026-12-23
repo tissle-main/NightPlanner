@@ -17,7 +17,7 @@ internal sealed class PlanReader(AppDbContext thisDb)
         var query = thisDb.ObservationBlocks.Where(o => blockIds.Contains(o.Id)).Join(
             inner: thisDb.Programs,
             outerKeySelector: o => o.ProgramId,
-            innerKeySelector: p => p.Id,
+            innerKeySelector: p => (int?)p.Id,
             resultSelector: static (o, p) => new { p.Category, o.EarliestStart, o.SubmittedAt, o.DurationMinutes }
         );
         var blocks = await query.ToListAsync(cancellationToken);
@@ -26,6 +26,12 @@ internal sealed class PlanReader(AppDbContext thisDb)
             DateOnly submittedOn = Night.DateOf(site, b.SubmittedAt);
             return (ObservationScore.Of(b.Category, b.EarliestStart is not null, submittedOn, night.Date), b.DurationMinutes);
         }));
+    }
+    private async Task<HashSet<int>> FindTargetsOfOpportunityAsync(NightPlan plan, CancellationToken cancellationToken)
+    {
+        int[] blockIds = plan.Assignments.Select(a => a.ObservationBlockId).ToArray();
+        IQueryable<int> targets = thisDb.ObservationBlocks.Where(o => blockIds.Contains(o.Id) && o.ProgramId == null).Select(o => o.Id);
+        return await targets.ToHashSetAsync(cancellationToken);
     }
     private async Task<UnscheduledResponse> ReadUnscheduledAsync(Guid planId, CancellationToken cancellationToken)
     {
@@ -74,6 +80,7 @@ internal sealed class PlanReader(AppDbContext thisDb)
             return null;
         }
         Night night = await thisDb.Nights.AsNoTracking().SingleAsync(n => n.Id == plan.NightId, cancellationToken);
+        HashSet<int> targets = await FindTargetsOfOpportunityAsync(plan, cancellationToken);
         IEnumerable<Assignment> ordered = plan.Assignments.OrderBy(a => a.Start).ThenBy(a => a.TelescopeId).ThenBy(a => a.ObservationBlockId);
         return new PlanResponse(
             PlanId: plan.Id,
@@ -84,7 +91,14 @@ internal sealed class PlanReader(AppDbContext thisDb)
             PublishedAt: plan.PublishedAt,
             PlanValue: decimal.Round(await CalculateValueAsync(plan, night, cancellationToken), 2),
             Assignments: ordered.Select(
-                a => new PlanAssignmentResponse(a.ObservationBlockId, a.TelescopeId, a.InstrumentId, a.Start, a.End)
+                a => new PlanAssignmentResponse(
+                    ObId: a.ObservationBlockId,
+                    TelescopeId: a.TelescopeId,
+                    InstrumentId: a.InstrumentId,
+                    Start: a.Start,
+                    End: a.End,
+                    IsToo: targets.Contains(a.ObservationBlockId)
+                )
             ).ToList(),
             Unscheduled: await ReadUnscheduledAsync(planId, cancellationToken),
             ElapsedMs: null
