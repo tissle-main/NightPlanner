@@ -7,13 +7,15 @@ namespace NightPlanner.Planning.Tests.Fakes;
 
 internal static class OpportunityOracle
 {
-    private static decimal ValueOf(PlanningSnapshot snapshot, PlanningBlock block)
+    private static int ScoreMinutesOf(PlanningSnapshot snapshot, PlanningBlock block)
     {
         PlanningProgram program = snapshot.Programs.Single(p => p.Id == block.ProgramId);
         int score = ObservationScore.Of(program.Category, block.EarliestStart is not null, block.SubmittedOn, snapshot.NightDate);
-        return score * block.DurationMinutes / 60m;
+
+        //Whole numbers: hours of single blocks are rounded, and their sum could differ from the value of all of them.
+        return score * block.DurationMinutes;
     }
-    private static decimal? FindCost(PublishedNight night, PlanningBlock block, DraftAssignment placed)
+    private static int? FindCost(PublishedNight night, PlanningBlock block, DraftAssignment placed)
     {
         PlanningSnapshot snapshot = night.Snapshot with
         {
@@ -35,7 +37,7 @@ internal static class OpportunityOracle
         {
             return null;
         }
-        return displaced.Sum(d => ValueOf(snapshot, BlockOf(d)));
+        return displaced.Sum(d => ScoreMinutesOf(snapshot, BlockOf(d)));
 
         PlanningBlock BlockOf(DraftAssignment assignment)
         {
@@ -59,10 +61,10 @@ internal static class OpportunityOracle
             return BlockOf(assignment).Dependencies.Any(d => displaced.Exists(o => o.BlockId == d.PredecessorId));
         }
     }
-    public static (decimal Cost, DateTimeOffset Start, int TelescopeId)? FindCheapest(PublishedNight night, PlanningBlock block)
+    public static (int ScoreMinutes, DateTimeOffset Start, int TelescopeId)? FindCheapest(PublishedNight night, PlanningBlock block)
     {
         //Tries every minute on every installed instrument.
-        List<(decimal Cost, DateTimeOffset Start, int TelescopeId)> found = [];
+        List<(int ScoreMinutes, DateTimeOffset Start, int TelescopeId)> found = [];
         foreach(PlanningTelescope telescope in night.Snapshot.Telescopes)
         {
             foreach(PlanningInstrument instrument in telescope.InstalledInstruments)
@@ -70,7 +72,7 @@ internal static class OpportunityOracle
                 for(DateTimeOffset start = night.Snapshot.Night.Start; start < night.Snapshot.Night.End; start = start.AddMinutes(1))
                 {
                     DraftAssignment placed = new(block.Id, telescope.Id, instrument.Id, start, start.AddMinutes(block.DurationMinutes));
-                    if(FindCost(night, block, placed) is decimal cost)
+                    if(FindCost(night, block, placed) is int cost)
                     {
                         found.Add((cost, start, telescope.Id));
                     }

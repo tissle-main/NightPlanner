@@ -77,16 +77,16 @@ public sealed class OpportunityPlannerTests
     private static bool IsCheapest(PublishedNight night, PlanningBlock block)
     {
         OpportunityPlacement? placement = Plan(night, block).Placement;
-        (decimal Cost, DateTimeOffset Start, int TelescopeId)? expected = OpportunityOracle.FindCheapest(night, block);
+        (int ScoreMinutes, DateTimeOffset Start, int TelescopeId)? expected = OpportunityOracle.FindCheapest(night, block);
         if(placement is null)
         {
             return expected is null;
         }
-        if(expected is null)
+        if(expected is not (int scoreMinutes, DateTimeOffset start, int telescopeId))
         {
             return false;
         }
-        return expected == (placement.DisplacedValue, placement.Assignment.Start, placement.Assignment.TelescopeId);
+        return (scoreMinutes / 60m, start, telescopeId) == (placement.DisplacedValue, placement.Assignment.Start, placement.Assignment.TelescopeId);
     }
     private static bool FollowsRules(PublishedNight night, PlanningBlock block, OpportunityPlacement placement)
     {
