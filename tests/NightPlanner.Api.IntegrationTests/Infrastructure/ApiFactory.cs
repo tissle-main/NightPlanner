@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NightPlanner.Api.Infrastructure.Security;
+using Npgsql;
 using TUnit.Core.Interfaces;
 
 namespace NightPlanner.Api.IntegrationTests.Infrastructure;
@@ -13,6 +15,27 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncInitializ
     #region Instance
     [ClassDataSource<PostgresContainer>(Shared = SharedType.PerTestSession)]
     public required PostgresContainer Postgres { get; init; }
+
+    public string? Database { get; init; }
+    public bool RunsJobs { get; init; }
+    public TimeSpan RetryDelay { get; init; } = TimeSpan.Zero;
+    public ILoggerProvider? Logs { get; init; }
+
+    private string ConnectionString
+    {
+        get
+        {
+            if(Database is null)
+            {
+                return Postgres.ConnectionString;
+            }
+            NpgsqlConnectionStringBuilder connection = new(Postgres.ConnectionString)
+            {
+                Database = Database,
+            };
+            return connection.ConnectionString;
+        }
+    }
 
     public HttpClient CreateAuthenticatedClient(string userId = "test-user", string role = Roles.Planner)
     {
@@ -27,7 +50,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncInitializ
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:Default", Postgres.ConnectionString);
+
+        //The shared factory uses the default database without the worker: jobs of one test would be run by another one.
+        builder.UseSetting("ConnectionStrings:Default", ConnectionString);
+        builder.UseSetting("Jobs:Enabled", RunsJobs.ToString());
+        builder.UseSetting("Jobs:RetryDelay", RetryDelay.ToString());
+        if(Logs is not null)
+        {
+            builder.ConfigureLogging(logging =>
+            {
+                logging.AddProvider(Logs);
+            });
+        }
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Auth:DemoUsersEnabled", "true");
     }

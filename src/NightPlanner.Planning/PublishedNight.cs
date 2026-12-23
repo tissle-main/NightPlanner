@@ -1,5 +1,5 @@
 using NightPlanner.Planning.Snapshots;
 
-namespace NightPlanner.Planning.TargetsOfOpportunity;
+namespace NightPlanner.Planning;
 
 public sealed record PublishedNight(PlanningSnapshot Snapshot, IReadOnlyList<DraftAssignment> Assignments);

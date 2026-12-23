@@ -26,10 +26,6 @@ internal sealed class WeatherForecastHourConfiguration : IEntityTypeConfiguratio
         });
         builder.HasKey(f => f.Id);
         builder.Ignore(f => f.Interval);
-        builder.Property(f => f.CloudCover).HasPrecision(5, 2);
-        builder.Property(f => f.Seeing).HasPrecision(5, 2);
-        builder.Property(f => f.Humidity).HasPrecision(5, 2);
-        builder.Property(f => f.WindSpeed).HasPrecision(5, 2);
         builder.HasIndex(f => new { f.SiteId, f.Start }).IsUnique();
         builder.HasOne<Site>().WithMany().HasForeignKey(f => f.SiteId).OnDelete(DeleteBehavior.Restrict);
     }

@@ -58,6 +58,20 @@ internal sealed class NightConditions(PlanningSnapshot snapshot)
         //Score-minutes instead of score-hours keep comparisons exact.
         return ScoreOf(block) * block.DurationMinutes;
     }
+    public decimal PlanValueOf(IEnumerable<PlannedAssignment> assignments)
+    {
+        return ObservationScore.PlanValue(assignments.Select(a => (ScoreOf(a.Block), a.Block.DurationMinutes)));
+    }
+    public DraftAssignment ToDraft(PlannedAssignment assignment)
+    {
+        return new DraftAssignment(
+            BlockId: assignment.Block.Id,
+            TelescopeId: assignment.Slot.TelescopeId,
+            InstrumentId: assignment.Slot.InstrumentId,
+            Start: TimeOf(assignment.Start),
+            End: TimeOf(assignment.End)
+        );
+    }
     public IEnumerable<VisibilityWindow> VisibilityOf(int targetId)
     {
         return this.visibility[targetId];

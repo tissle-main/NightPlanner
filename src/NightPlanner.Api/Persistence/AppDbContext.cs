@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NightPlanner.Api.Jobs;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Plans;
@@ -59,6 +60,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     public DbSet<IdempotencyRecord> IdempotencyRecords
     {
         get => base.Set<IdempotencyRecord>();
+    }
+    public DbSet<BackgroundJob> BackgroundJobs
+    {
+        get => base.Set<BackgroundJob>();
     }
     #endregion
 
