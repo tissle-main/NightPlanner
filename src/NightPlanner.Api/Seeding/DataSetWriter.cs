@@ -11,7 +11,7 @@ namespace NightPlanner.Api.Seeding;
 internal sealed class DataSetWriter(AppDbContext thisDb)
 {
     #region Static
-    private const string TruncateSql = "TRUNCATE sites, targets, programs, idempotency_records RESTART IDENTITY CASCADE";
+    private const string TruncateSql = "TRUNCATE sites, targets, programs, idempotency_records, background_jobs RESTART IDENTITY CASCADE";
     private const string SynchronizeSequencesSql = """
         SELECT setval(pg_get_serial_sequence('sites', 'id'), (SELECT max(id) FROM sites));
         SELECT setval(pg_get_serial_sequence('telescopes', 'id'), (SELECT max(id) FROM telescopes));
