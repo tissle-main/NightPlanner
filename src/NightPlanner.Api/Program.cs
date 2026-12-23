@@ -8,10 +8,12 @@ using NightPlanner.Api.Features.ScheduleImports;
 using NightPlanner.Api.Features.Sites;
 using NightPlanner.Api.Features.TargetsOfOpportunity;
 using NightPlanner.Api.Features.Telescopes;
+using NightPlanner.Api.Features.WeatherUpdates;
 using NightPlanner.Api.Infrastructure.Errors;
 using NightPlanner.Api.Infrastructure.Health;
 using NightPlanner.Api.Infrastructure.Observability;
 using NightPlanner.Api.Infrastructure.Security;
+using NightPlanner.Api.Jobs;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Api.Seeding;
 using Scalar.AspNetCore;
@@ -25,6 +27,8 @@ builder.Services.AddObservationBlocks();
 builder.Services.AddPlans();
 builder.Services.AddTargetsOfOpportunity();
 builder.Services.AddScheduleImports();
+builder.Services.AddJobs(builder.Configuration);
+builder.Services.AddWeatherUpdates();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecurityTransformer>();
@@ -68,6 +72,7 @@ app.MapObservationBlocksEndpoints();
 app.MapPlansEndpoints();
 app.MapTargetsOfOpportunityEndpoints();
 app.MapScheduleImportsEndpoints();
+app.MapWeatherUpdatesEndpoints();
 
 await app.RunAsync();
 return 0;

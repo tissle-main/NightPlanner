@@ -21,7 +21,7 @@ internal sealed class CollectingLogger(LogCollector thisCollector) : ILogger
         Func<TState, Exception?, string> formatter
     )
     {
-        thisCollector.Entries.Enqueue(new LogEntry(logLevel, formatter(state, exception), thisCollector.FindTraceId()));
+        thisCollector.Add(new LogEntry(logLevel, formatter(state, exception), thisCollector.FindTraceId()));
     }
     #endregion
 }

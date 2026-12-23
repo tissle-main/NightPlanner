@@ -10,6 +10,13 @@ namespace NightPlanner.Api.Features.Plans;
 
 internal sealed class PlanOpener(AppDbContext thisDb)
 {
+    private async Task<List<NightPlan>> LockPublishedAsync(IReadOnlyCollection<int> nightIds, CancellationToken cancellationToken)
+    {
+        //The same order of locks as for one plan, with the nights by identifier.
+        await thisDb.LockNightsAsync(nightIds, cancellationToken);
+        IQueryable<NightPlan> published = thisDb.NightPlans.Where(p => nightIds.Contains(p.NightId) && p.Status == NightPlanStatus.Published);
+        return await published.OrderBy(p => p.NightId).ToListAsync(cancellationToken);
+    }
     private async Task<List<OpenedPlan>> LoadAsync(
         IReadOnlyList<NightPlan> plans,
         IReadOnlyCollection<int> extraBlockIds,
@@ -52,10 +59,17 @@ internal sealed class PlanOpener(AppDbContext thisDb)
     }
     public async Task<IReadOnlyList<OpenedPlan>> OpenPublishedAsync(IReadOnlyCollection<int> nightIds, CancellationToken cancellationToken)
     {
-        //The same order of locks as for one plan, with the nights by identifier.
-        await thisDb.LockNightsAsync(nightIds, cancellationToken);
-        IQueryable<NightPlan> published = thisDb.NightPlans.Where(p => nightIds.Contains(p.NightId) && p.Status == NightPlanStatus.Published);
-        List<NightPlan> plans = await published.OrderBy(p => p.NightId).ToListAsync(cancellationToken);
+        List<NightPlan> plans = await LockPublishedAsync(nightIds, cancellationToken);
+        return await LoadAsync(plans, [], cancellationToken);
+    }
+    public async Task<IReadOnlyList<OpenedPlan>> OpenForReplanningAsync(IReadOnlyCollection<int> nightIds, CancellationToken cancellationToken)
+    {
+        List<NightPlan> plans = await LockPublishedAsync(nightIds, cancellationToken);
+        if(plans.Count > 0)
+        {
+            //Any pending block can get the free time, and its program is not known until the plan is filled.
+            await thisDb.LockAllProgramsAsync(cancellationToken);
+        }
         return await LoadAsync(plans, [], cancellationToken);
     }
 }

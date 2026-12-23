@@ -20,4 +20,8 @@ internal static class PlanLock
         int[] ids = programIds.ToArray();
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM programs WHERE id = ANY({ids}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
     }
+    public static async Task LockAllProgramsAsync(this AppDbContext db, CancellationToken cancellationToken)
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM programs ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+    }
 }

@@ -11,6 +11,15 @@ namespace NightPlanner.Api.Persistence;
 
 internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
 {
+    #region Static
+    private static List<string> CapabilitiesOf(IEnumerable<PlanningTelescope> telescopes)
+    {
+        //Only drops blocks that no installed instrument can take; whether one instrument covers everything is decided by rule I5.
+        return telescopes.SelectMany(t => t.InstalledInstruments).SelectMany(i => i.Capabilities).Distinct().ToList();
+    }
+    #endregion
+
+    #region Instance
     private async Task<List<PlanningTelescope>> LoadTelescopesAsync(Night night, CancellationToken cancellationToken)
     {
         int[] instrumentIds = night.Installations.Select(i => i.InstrumentId).ToArray();
@@ -120,8 +129,7 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
     {
         List<PlanningTelescope> telescopes = await LoadTelescopesAsync(night, cancellationToken);
 
-        //Only drops blocks that no installed instrument can take; whether one instrument covers everything is decided by rule I5.
-        List<string> available = telescopes.SelectMany(t => t.InstalledInstruments).SelectMany(i => i.Capabilities).Distinct().ToList();
+        List<string> available = CapabilitiesOf(telescopes);
         IQueryable<ObservationBlock> candidates = thisDb.ObservationBlocks.AsNoTracking().Where(
             o => o.Status == ObservationBlockStatus.Pending && o.ProgramId != null && o.RequiredCapabilities.All(c => available.Contains(c))
         );
@@ -139,4 +147,27 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
         IQueryable<ObservationBlock> named = thisDb.ObservationBlocks.AsNoTracking().Where(o => blockIds.Contains(o.Id));
         return await LoadAsync(site, night, telescopes, named, now, cancellationToken);
     }
+    public async Task<PlanningSnapshot> LoadReplanningAsync(
+        Site site,
+        Night night,
+        IReadOnlyCollection<int> plannedIds,
+        IReadOnlyCollection<int> removedIds,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        //The blocks of the plan and everything that can fill its free time. Of the targets of opportunity only the just removed ones:
+        //the others belong to other sites or were given up before.
+        List<PlanningTelescope> telescopes = await LoadTelescopesAsync(night, cancellationToken);
+        List<string> available = CapabilitiesOf(telescopes);
+        IQueryable<ObservationBlock> source = thisDb.ObservationBlocks.AsNoTracking().Where(
+            o => plannedIds.Contains(o.Id)
+                || (o.Status == ObservationBlockStatus.Pending
+                    && (o.ProgramId != null || removedIds.Contains(o.Id))
+                    && o.RequiredCapabilities.All(c => available.Contains(c)))
+        );
+
+        return await LoadAsync(site, night, telescopes, source, now, cancellationToken);
+    }
+    #endregion
 }
