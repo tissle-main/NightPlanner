@@ -39,7 +39,7 @@ internal sealed class DisplacementSearch(RuleSet thisRules, PlanState thisPlan, 
     #endregion
 
     #region Instance
-    private readonly DependentAssignments dependents = new(thisMovable.Values);
+    private readonly DependentAssignments dependents = new(thisMovable);
 
     private bool IsMovable(Separation separation)
     {

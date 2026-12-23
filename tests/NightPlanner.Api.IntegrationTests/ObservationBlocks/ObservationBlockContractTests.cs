@@ -19,6 +19,7 @@ public sealed class ObservationBlockContractTests(ApiFactory thisFactory)
     [Test]
     [Arguments("/api/programs/{programId}/observation-blocks", "post", "201,403,404,422")]
     [Arguments("/api/observation-blocks/{id}/dependencies", "put", "200,403,404,409,422")]
+    [Arguments("/api/observation-blocks/{id}/withdraw", "post", "200,403,404,409")]
     [Arguments("/api/observation-blocks", "get", "200,404,422")]
     [Arguments("/api/observation-blocks/{id}", "get", "200,404")]
     public async Task Document_ListsEveryResponse(string path, string method, string expected, CancellationToken cancellationToken)

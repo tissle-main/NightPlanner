@@ -15,7 +15,16 @@ using NightPlanner.Domain.Weather;
 
 namespace NightPlanner.Api.IntegrationTests.Plans;
 
-internal sealed record PlanScenario(int SiteId, int NightId, int TelescopeId, int InstrumentId, int TargetId, int ProgramId, string Capability)
+internal sealed record PlanScenario(
+    int SiteId,
+    int NightId,
+    int TelescopeId,
+    int InstrumentId,
+    int TargetId,
+    int ProgramId,
+    string Owner,
+    string Capability
+)
 {
     #region Static
     public const string Date = "2099-03-14";
@@ -59,7 +68,16 @@ internal sealed record PlanScenario(int SiteId, int NightId, int TelescopeId, in
         );
         db.WeatherForecastHours.AddRange(hours);
         await db.SaveChangesAsync(cancellationToken);
-        return new PlanScenario(site.Id, night.Id, telescope.Id, instrument.Id, target.Id, program.Id, capability);
+        return new PlanScenario(
+            SiteId: site.Id,
+            NightId: night.Id,
+            TelescopeId: telescope.Id,
+            InstrumentId: instrument.Id,
+            TargetId: target.Id,
+            ProgramId: program.Id,
+            Owner: program.PrincipalInvestigatorId,
+            Capability: capability
+        );
     }
     public static async Task StoreAsync(ApiFactory factory, CancellationToken cancellationToken, params ObservationBlock[] blocks)
     {

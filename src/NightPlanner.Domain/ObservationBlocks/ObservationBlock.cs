@@ -22,6 +22,8 @@ public sealed class ObservationBlock(
     public const int MaxDurationMinutes = 480;
     public const int MaxFailedAttempts = 3;
 
+    private static readonly ObservationBlockStatus[] NotStarted = [ObservationBlockStatus.Pending, ObservationBlockStatus.Scheduled];
+
     private static int? RequireOwner(int? programId, DateTimeOffset? earliestStart)
     {
         if(IsMissingWindow(programId, earliestStart))
@@ -139,6 +141,10 @@ public sealed class ObservationBlock(
     public bool IsTargetOfOpportunity
     {
         get => ProgramId is null;
+    }
+    public bool IsNotStarted
+    {
+        get => NotStarted.Contains(Status);
     }
     public IReadOnlyList<Dependency> Dependencies
     {
@@ -333,14 +339,14 @@ public sealed class ObservationBlock(
     }
     public void Withdraw(ScienceProgram? program)
     {
-        RequireStatus("withdraw", ObservationBlockStatus.Pending, ObservationBlockStatus.Scheduled);
+        RequireStatus("withdraw", NotStarted);
         RequireProgram(program);
         ReleaseIfScheduled(program);
         Status = ObservationBlockStatus.Withdrawn;
     }
     public void Cancel(ScienceProgram? program)
     {
-        RequireStatus("cancel", ObservationBlockStatus.Pending, ObservationBlockStatus.Scheduled);
+        RequireStatus("cancel", NotStarted);
         RequireProgram(program);
         ReleaseIfScheduled(program);
         Status = ObservationBlockStatus.Cancelled;

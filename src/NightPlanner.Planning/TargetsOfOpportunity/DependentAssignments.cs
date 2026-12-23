@@ -1,3 +1,4 @@
+using NightPlanner.Planning.Dependencies;
 using NightPlanner.Planning.Rules;
 using NightPlanner.Planning.Snapshots;
 
@@ -5,30 +6,27 @@ namespace NightPlanner.Planning.TargetsOfOpportunity;
 
 internal sealed class DependentAssignments
 {
-    private readonly ILookup<int, PlannedAssignment> direct;
+    private readonly IReadOnlyDictionary<int, PlannedAssignment> movable;
+    private readonly ILookup<int, int> direct;
     private readonly Dictionary<int, IReadOnlyList<PlannedAssignment>> closures = [];
 
-    public DependentAssignments(IEnumerable<PlannedAssignment> movable)
+    public DependentAssignments(IReadOnlyDictionary<int, PlannedAssignment> movable)
     {
-        IEnumerable<(int PredecessorId, PlannedAssignment Dependent)> edges = movable.SelectMany(
+        this.movable = movable;
+        IEnumerable<(int PredecessorId, int DependentId)> edges = movable.Values.SelectMany(
             collectionSelector: a => a.Block.Dependencies,
-            resultSelector: static (int PredecessorId, PlannedAssignment Dependent)(PlannedAssignment a, PlanningDependency d) =>
+            resultSelector: static (int PredecessorId, int DependentId)(PlannedAssignment a, PlanningDependency d) =>
             {
-                return (d.PredecessorId, a);
+                return (d.PredecessorId, a.Block.Id);
             }
         );
-        this.direct = edges.ToLookup(e => e.PredecessorId, e => e.Dependent);
+        this.direct = edges.ToLookup(e => e.PredecessorId, e => e.DependentId);
     }
 
     private List<PlannedAssignment> Collect(PlannedAssignment assignment)
     {
-        List<PlannedAssignment> found = [assignment];
-        HashSet<int> visited = [assignment.Block.Id];
-        for(int i = 0; i < found.Count; i++)
-        {
-            found.AddRange(this.direct[found[i].Block.Id].Where(d => visited.Add(d.Block.Id)));
-        }
-        return found;
+        IReadOnlyList<int> dependents = DependentSearch.Find(assignment.Block.Id, id => this.direct[id]);
+        return [assignment, ..dependents.Select(id => this.movable[id])];
     }
     public IReadOnlyList<PlannedAssignment> With(PlannedAssignment assignment)
     {

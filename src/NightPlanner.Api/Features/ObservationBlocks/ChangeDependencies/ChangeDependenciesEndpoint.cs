@@ -1,14 +1,12 @@
 using System.Security.Claims;
 using FluentValidation;
 using FluentValidation.Results;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using NightPlanner.Api.Infrastructure.Errors;
 using NightPlanner.Api.Infrastructure.Security;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.ObservationBlocks;
-using NightPlanner.Domain.Programs;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.ChangeDependencies;
 
@@ -19,21 +17,18 @@ internal static class ChangeDependenciesEndpoint
         ChangeDependenciesRequest request,
         ClaimsPrincipal user,
         AppDbContext db,
-        IAuthorizationService authorization,
+        BlockOwnerReader owners,
         IValidator<ChangeDependenciesRequest> validator,
         ChangeDependenciesHandler handler,
         CancellationToken cancellationToken
     )
     {
-        IQueryable<int?> owningProgramIds = db.ObservationBlocks.Where(o => o.Id == id).Select(o => o.ProgramId);
-        int? programId = await owningProgramIds.SingleOrDefaultAsync(cancellationToken);
-        if(programId is null)
+        BlockOwner owner = await owners.FindAsync(id, user, cancellationToken);
+        if(owner.ProgramId is not int programId)
         {
             return ProblemResults.NotFound(ObservationBlockCodes.NotFound, "Observation block", id);
         }
-        ScienceProgram program = await db.Programs.AsNoTracking().SingleAsync(p => p.Id == programId, cancellationToken);
-        AuthorizationResult access = await authorization.AuthorizeAsync(user, program, new ProgramOwnerRequirement());
-        if(!access.Succeeded)
+        if(!owner.IsCurrentUser)
         {
             return TypedResults.Forbid();
         }
@@ -42,7 +37,7 @@ internal static class ChangeDependenciesEndpoint
         {
             return ProblemResults.ValidationFailed(RequestErrors.From(validation));
         }
-        DependencyChangeOutcome outcome = await handler.HandleAsync(id, programId.Value, request.Dependencies!, cancellationToken);
+        DependencyChangeOutcome outcome = await handler.HandleAsync(id, programId, request.Dependencies!, cancellationToken);
         if(outcome.Errors.Count > 0)
         {
             return ProblemResults.ValidationFailed(outcome.Errors);
