@@ -5,7 +5,7 @@ namespace NightPlanner.Api.Features.ObservationBlocks;
 
 internal sealed record ObservationBlockResponse(
     int Id,
-    int ProgramId,
+    int? ProgramId,
     int TargetId,
     int DurationMinutes,
     IReadOnlyList<string> RequiredCapabilities,
@@ -14,6 +14,7 @@ internal sealed record ObservationBlockResponse(
     DateTimeOffset? EarliestStart,
     DateTimeOffset? LatestStart,
     bool TimeCritical,
+    bool IsToo,
     [property: JsonConverter(typeof(JsonStringEnumConverter<ObservationBlockStatus>))] ObservationBlockStatus Status,
     [property: JsonConverter(typeof(JsonStringEnumConverter<ReturnReason>))] ReturnReason? LastReturnReason,
     int FailedAttempts,

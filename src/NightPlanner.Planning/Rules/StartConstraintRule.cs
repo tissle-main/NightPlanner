@@ -19,7 +19,8 @@ internal sealed class StartConstraintRule : StartRule
     }
     public override bool AppliesToTargetOfOpportunity
     {
-        get => false;
+        //The execution window is kept as a start constraint.
+        get => true;
     }
 
     protected override string Describe(PlannedAssignment assignment)

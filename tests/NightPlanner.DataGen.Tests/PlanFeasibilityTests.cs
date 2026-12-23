@@ -98,7 +98,7 @@ public sealed class PlanFeasibilityTests
     {
         //Arrange
         DataSet data = DataSets.Medium;
-        ILookup<int, ObservationBlock> byProgram = data.ObservationBlocks.ToLookup(b => b.ProgramId);
+        ILookup<int, ObservationBlock> byProgram = data.ObservationBlocks.ToLookup(b => b.ProgramId!.Value);
 
         //Act
         IEnumerable<ScienceProgram> inconsistent = data.Programs.Where(p =>

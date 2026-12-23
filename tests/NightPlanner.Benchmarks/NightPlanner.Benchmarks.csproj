@@ -12,6 +12,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\NightPlanner.Planning.Tests\Fakes\MediumNight.cs" Link="MediumNight.cs" />
+    <Compile Include="..\NightPlanner.Planning.Tests\Fakes\NaiveDisplacementSearch.cs" Link="NaiveDisplacementSearch.cs" />
     <Compile Include="..\NightPlanner.Planning.Tests\Fakes\NaiveOverlapSearch.cs" Link="NaiveOverlapSearch.cs" />
+    <Compile Include="..\NightPlanner.Planning.Tests\Fakes\Nights.cs" Link="Nights.cs" />
   </ItemGroup>
 </Project>

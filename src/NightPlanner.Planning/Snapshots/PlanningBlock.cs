@@ -4,7 +4,7 @@ namespace NightPlanner.Planning.Snapshots;
 
 public sealed record PlanningBlock(
     int Id,
-    int ProgramId,
+    int? ProgramId,
     int TargetId,
     int DurationMinutes,
     IReadOnlyList<string> RequiredCapabilities,
@@ -15,4 +15,10 @@ public sealed record PlanningBlock(
     DateOnly SubmittedOn,
     ObservationBlockStatus Status,
     IReadOnlyList<PlanningDependency> Dependencies
-);
+)
+{
+    public bool IsTargetOfOpportunity
+    {
+        get => ProgramId is null;
+    }
+}

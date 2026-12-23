@@ -10,6 +10,32 @@ namespace NightPlanner.Api.Features.Plans;
 
 internal sealed class PlanOpener(AppDbContext thisDb)
 {
+    private async Task<List<OpenedPlan>> LoadAsync(
+        IReadOnlyList<NightPlan> plans,
+        IReadOnlyCollection<int> extraBlockIds,
+        CancellationToken cancellationToken
+    )
+    {
+        int[] blockIds = plans.SelectMany(p => p.Assignments).Select(a => a.ObservationBlockId).Union(extraBlockIds).ToArray();
+        IQueryable<ObservationBlock> owned = thisDb.ObservationBlocks.Where(o => blockIds.Contains(o.Id) && o.ProgramId != null);
+        int[] programIds = await owned.Select(o => o.ProgramId!.Value).Distinct().ToArrayAsync(cancellationToken);
+        await thisDb.LockProgramsAsync(programIds, cancellationToken);
+
+        IQueryable<ScienceProgram> owners = thisDb.Programs.Where(p => programIds.Contains(p.Id));
+        Dictionary<int, ScienceProgram> programs = await owners.ToDictionaryAsync(p => p.Id, cancellationToken);
+        IQueryable<ObservationBlock> named = thisDb.ObservationBlocks.Where(o => blockIds.Contains(o.Id));
+        Dictionary<int, ObservationBlock> blocks = await named.ToDictionaryAsync(o => o.Id, cancellationToken);
+
+        List<OpenedPlan> opened = [];
+        foreach(NightPlan plan in plans)
+        {
+            Night night = await thisDb.Nights.AsNoTracking().SingleAsync(n => n.Id == plan.NightId, cancellationToken);
+            Site site = await thisDb.Sites.AsNoTracking().SingleAsync(s => s.Id == night.SiteId, cancellationToken);
+            IEnumerable<int> ownIds = plan.Assignments.Select(a => a.ObservationBlockId).Union(extraBlockIds);
+            opened.Add(new OpenedPlan(plan, site, night, ownIds.Where(blocks.ContainsKey).ToDictionary(id => id, id => blocks[id]), programs));
+        }
+        return opened;
+    }
     public async Task<OpenedPlan?> OpenAsync(Guid planId, IReadOnlyCollection<int> extraBlockIds, CancellationToken cancellationToken)
     {
         //Locks first, then reads: under Read Committed the entities loaded after the locks are current until the transaction ends.
@@ -21,17 +47,15 @@ internal sealed class PlanOpener(AppDbContext thisDb)
         }
         await thisDb.LockNightAsync(nightId, cancellationToken);
         NightPlan plan = await thisDb.NightPlans.SingleAsync(p => p.Id == planId, cancellationToken);
-        int[] blockIds = plan.Assignments.Select(a => a.ObservationBlockId).Union(extraBlockIds).ToArray();
-        IQueryable<int> ownerIds = thisDb.ObservationBlocks.Where(o => blockIds.Contains(o.Id)).Select(o => o.ProgramId).Distinct();
-        int[] programIds = await ownerIds.ToArrayAsync(cancellationToken);
-        await thisDb.LockProgramsAsync(programIds, cancellationToken);
-
-        IQueryable<ScienceProgram> owners = thisDb.Programs.Where(p => programIds.Contains(p.Id));
-        Dictionary<int, ScienceProgram> programs = await owners.ToDictionaryAsync(p => p.Id, cancellationToken);
-        IQueryable<ObservationBlock> named = thisDb.ObservationBlocks.Where(o => blockIds.Contains(o.Id));
-        Dictionary<int, ObservationBlock> blocks = await named.ToDictionaryAsync(o => o.Id, cancellationToken);
-        Night night = await thisDb.Nights.AsNoTracking().SingleAsync(n => n.Id == nightId, cancellationToken);
-        Site site = await thisDb.Sites.AsNoTracking().SingleAsync(s => s.Id == night.SiteId, cancellationToken);
-        return new OpenedPlan(plan, site, night, blocks, programs);
+        List<OpenedPlan> opened = await LoadAsync([plan], extraBlockIds, cancellationToken);
+        return opened[0];
+    }
+    public async Task<IReadOnlyList<OpenedPlan>> OpenPublishedAsync(IReadOnlyCollection<int> nightIds, CancellationToken cancellationToken)
+    {
+        //The same order of locks as for one plan, with the nights by identifier.
+        await thisDb.LockNightsAsync(nightIds, cancellationToken);
+        IQueryable<NightPlan> published = thisDb.NightPlans.Where(p => nightIds.Contains(p.NightId) && p.Status == NightPlanStatus.Published);
+        List<NightPlan> plans = await published.OrderBy(p => p.NightId).ToListAsync(cancellationToken);
+        return await LoadAsync(plans, [], cancellationToken);
     }
 }

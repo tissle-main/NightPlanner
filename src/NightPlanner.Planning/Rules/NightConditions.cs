@@ -46,7 +46,17 @@ internal sealed class NightConditions(PlanningSnapshot snapshot)
     }
     public int ScoreOf(PlanningBlock block)
     {
-        return ObservationScore.Of(Program(block.ProgramId).Category, block.EarliestStart is not null, block.SubmittedOn, Snapshot.NightDate);
+        //A target of opportunity does not count towards the value of the plan.
+        if(block.ProgramId is not int programId)
+        {
+            return 0;
+        }
+        return ObservationScore.Of(Program(programId).Category, block.EarliestStart is not null, block.SubmittedOn, Snapshot.NightDate);
+    }
+    public int ValueOf(PlanningBlock block)
+    {
+        //Score-minutes instead of score-hours keep comparisons exact.
+        return ScoreOf(block) * block.DurationMinutes;
     }
     public IEnumerable<VisibilityWindow> VisibilityOf(int targetId)
     {

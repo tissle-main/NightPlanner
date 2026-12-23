@@ -36,13 +36,48 @@ internal static class PlanOracle
             return afterCompleted || predecessor?.End.AddMinutes(d.LagMinutes) <= assignment.Start;
         });
     }
-    private static bool FitsBeside(PlanningSnapshot snapshot, DraftAssignment assignment, DraftAssignment other)
+    private static bool IsOpportunity(PlanningSnapshot snapshot, DraftAssignment assignment)
+    {
+        return snapshot.Blocks.Single(b => b.Id == assignment.BlockId).ProgramId is null;
+    }
+    private static bool NeedsNoGap(
+        PlanningSnapshot snapshot,
+        DraftAssignment assignment,
+        DraftAssignment other,
+        IReadOnlyList<DraftAssignment> others
+    )
+    {
+        if(EitherIsOpportunity())
+        {
+            return true;
+        }
+        return others.Any(o => o.TelescopeId == assignment.TelescopeId && IsOpportunity(snapshot, o) && IsBetween(o));
+
+        bool EitherIsOpportunity()
+        {
+            return IsOpportunity(snapshot, assignment) || IsOpportunity(snapshot, other);
+        }
+
+        bool IsBetween(DraftAssignment middle)
+        {
+            bool after = other.End <= middle.Start && middle.End <= assignment.Start;
+            bool before = assignment.End <= middle.Start && middle.End <= other.Start;
+            return after || before;
+        }
+    }
+    private static bool FitsBeside(
+        PlanningSnapshot snapshot,
+        DraftAssignment assignment,
+        DraftAssignment other,
+        IReadOnlyList<DraftAssignment> others
+    )
     {
         int gap = 0;
         if(other.TelescopeId == assignment.TelescopeId)
         {
             int changeOver = snapshot.Telescopes.Single(t => t.Id == assignment.TelescopeId).ChangeOverMinutes;
-            gap = other.InstrumentId == assignment.InstrumentId ? 0 : changeOver;
+            bool noGap = other.InstrumentId == assignment.InstrumentId || NeedsNoGap(snapshot, assignment, other, others);
+            gap = noGap ? 0 : changeOver;
         }
         else if(other.InstrumentId != assignment.InstrumentId)
         {
@@ -60,6 +95,10 @@ internal static class PlanOracle
     }
     private static bool FitsQuota(PlanningSnapshot snapshot, PlanningBlock block, IReadOnlyList<DraftAssignment> others)
     {
+        if(block.ProgramId is null)
+        {
+            return true;
+        }
         PlanningProgram program = snapshot.Programs.Single(p => p.Id == block.ProgramId);
         HashSet<int> programBlocks = snapshot.Blocks.Where(b => b.ProgramId == program.Id).Select(b => b.Id).ToHashSet();
         double planned = others.Where(o => programBlocks.Contains(o.BlockId)).Sum(o => (o.End - o.Start).TotalMinutes);
@@ -92,7 +131,7 @@ internal static class PlanOracle
         {
             return false;
         }
-        if(!others.All(o => FitsBeside(snapshot, assignment, o)))
+        if(!others.All(o => FitsBeside(snapshot, assignment, o, others)))
         {
             return false;
         }

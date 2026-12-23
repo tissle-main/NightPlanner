@@ -61,6 +61,24 @@ internal sealed class StartWindows
     {
         return this.ranges.Exists(r => r.First <= excluded.Last && excluded.First <= r.Last);
     }
+    private StartWindows Invert()
+    {
+        List<StartRange> gaps = [];
+        long next = int.MinValue;
+        foreach(StartRange range in this.ranges)
+        {
+            if(next < range.First)
+            {
+                gaps.Add(new StartRange((int)next, range.First - 1));
+            }
+            next = (long)range.Last + 1;
+        }
+        if(next <= int.MaxValue)
+        {
+            gaps.Add(new StartRange((int)next, int.MaxValue));
+        }
+        return gaps.Count == 0 ? None : new StartWindows(gaps);
+    }
     public bool Contains(int start)
     {
         return this.ranges.Exists(r => r.Contains(start));
@@ -99,6 +117,11 @@ internal sealed class StartWindows
         {
             return left < this.ranges.Count && right < other.ranges.Count;
         }
+    }
+    public StartWindows Except(StartWindows excluded)
+    {
+        //One pass over both sets, unlike excluding the ranges one by one.
+        return Intersect(excluded.Invert());
     }
     public StartWindows Except(StartRange excluded)
     {

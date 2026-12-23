@@ -29,6 +29,9 @@ internal sealed class ObservationBlockConfiguration : IEntityTypeConfiguration<O
                 name: "ck_observation_blocks_start_window",
                 sql: "(earliest_start IS NULL) = (latest_start IS NULL) AND earliest_start <= latest_start"
             );
+
+            //Only a target of opportunity has no program, and it always has a window.
+            table.HasCheckConstraint("ck_observation_blocks_owner", "program_id IS NOT NULL OR earliest_start IS NOT NULL");
             table.HasCheckConstraint(
                 name: "ck_observation_blocks_failed_attempts",
                 sql: FormattableString.Invariant($"failed_attempts BETWEEN 0 AND {ObservationBlock.MaxFailedAttempts}")

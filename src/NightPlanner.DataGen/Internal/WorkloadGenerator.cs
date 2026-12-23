@@ -117,8 +117,8 @@ internal static class WorkloadGenerator
     }
     private static void AddDependencies(IReadOnlyList<ObservationBlock> blocks, int slotCount, int pendingStart, DataRandom random)
     {
-        ILookup<int, ObservationBlock> pending = blocks.Skip(pendingStart).ToLookup(b => b.ProgramId);
-        ILookup<int, ObservationBlock> slotBlocks = blocks.Take(slotCount).ToLookup(b => b.ProgramId);
+        ILookup<int, ObservationBlock> pending = blocks.Skip(pendingStart).ToLookup(b => b.ProgramId!.Value);
+        ILookup<int, ObservationBlock> slotBlocks = blocks.Take(slotCount).ToLookup(b => b.ProgramId!.Value);
         foreach(IGrouping<int, ObservationBlock> program in pending)
         {
             //Every edge goes from a smaller id to a larger one, so the graph has no cycles.
@@ -236,7 +236,7 @@ internal static class WorkloadGenerator
         for(int i = 0; i < slots.Count; i++)
         {
             ObservationBlock block = blocks[i];
-            ScienceProgram program = programs[block.ProgramId - 1];
+            ScienceProgram program = programs[block.ProgramId!.Value - 1];
             block.Schedule(program);
             if(slots[i].Context.Stage == PlanStage.Completed)
             {

@@ -9,11 +9,6 @@ internal sealed class LocalSearchStrategy : IPlanningStrategy
     private const int MaxPasses = 20;
     public const string StrategyName = "local-search";
 
-    private static int ValueOf(PlanningBlock block, NightConditions conditions)
-    {
-        //Score-minutes instead of score-hours keep the comparison exact.
-        return conditions.ScoreOf(block) * block.DurationMinutes;
-    }
     private static SortedSet<int> CandidateStarts(StartWindows possible, StartWindows afterPredecessors, IReadOnlyList<Separation> separations)
     {
         //The set of displaced blocks changes only at the borders of the forbidden ranges, so the other starts add nothing.
@@ -39,7 +34,7 @@ internal sealed class LocalSearchStrategy : IPlanningStrategy
     }
     private static IEnumerable<Swap> FindSwaps(PlanningBlock block, PlanState plan, PlacementSearch search)
     {
-        int value = ValueOf(block, plan.Conditions);
+        int value = plan.Conditions.ValueOf(block);
         foreach(SlotStarts possible in search.PossibleStarts(block))
         {
             IReadOnlyList<Separation> separations = search.SeparationsOf(block, possible.Slot);
@@ -47,7 +42,7 @@ internal sealed class LocalSearchStrategy : IPlanningStrategy
             foreach(int start in CandidateStarts(possible.Starts, afterPredecessors, separations))
             {
                 List<PlannedAssignment> displaced = separations.Where(s => s.Forbidden.Contains(start)).Select(s => s.Other).Distinct().ToList();
-                int displacedValue = displaced.Sum(d => ValueOf(d.Block, plan.Conditions));
+                int displacedValue = displaced.Sum(d => plan.Conditions.ValueOf(d.Block));
                 if(displacedValue < value)
                 {
                     PlannedAssignment added = new(block, possible.Slot, start, start + block.DurationMinutes);
@@ -111,7 +106,7 @@ internal sealed class LocalSearchStrategy : IPlanningStrategy
     public void Fill(PlanState plan, PlacementSearch search, CancellationToken cancellationToken)
     {
         GreedyFill fill = new(plan, search);
-        List<PlanningBlock> blocks = plan.Conditions.Snapshot.Blocks.OrderByDescending(b => ValueOf(b, plan.Conditions)).ThenBy(b => b.Id).ToList();
+        List<PlanningBlock> blocks = plan.Conditions.Snapshot.Blocks.OrderByDescending(b => plan.Conditions.ValueOf(b)).ThenBy(b => b.Id).ToList();
         fill.Run(cancellationToken);
         for(int pass = 0; pass < MaxPasses; pass++)
         {

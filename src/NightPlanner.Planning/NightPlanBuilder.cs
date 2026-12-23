@@ -10,23 +10,9 @@ public static class NightPlanBuilder
 {
     private static string? FindReason(PlanningBlock block, RuleSet rules, PlanState plan)
     {
-        List<SlotStarts> remaining = plan.Conditions.Slots.Select(s => new SlotStarts(s, StartWindows.Any)).ToList();
-        foreach(IPlanningRule rule in rules.Rules)
-        {
-            IEnumerable<SlotStarts> restricted = remaining.Select(s =>
-            {
-                return s with
-                {
-                    Starts = rule.Restrict(block, s.Slot, plan, s.Starts),
-                };
-            });
-            remaining = restricted.Where(s => !s.Starts.IsEmpty).ToList();
-            if(remaining.Count == 0)
-            {
-                return rule.UnscheduledReason;
-            }
-        }
-        throw new UnreachableException($"Observation block {block.Id} still fits into the plan.");
+        IPlanningRule blocking = BlockingRule.Find(block, plan.Conditions.Slots, rules, plan)
+            ?? throw new UnreachableException($"Observation block {block.Id} still fits into the plan.");
+        return blocking.UnscheduledReason;
     }
     public static NightPlanDraft Build(PlanningSnapshot snapshot, string strategyName, CancellationToken cancellationToken)
     {
