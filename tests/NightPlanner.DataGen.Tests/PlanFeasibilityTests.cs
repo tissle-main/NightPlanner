@@ -20,10 +20,12 @@ public sealed class PlanFeasibilityTests
 
     #region Instance
     [Test]
-    public async Task Plans_HaveNoOverlapsAndKeepChangeOver()
+    public async Task Plans_HaveNoOverlapsAndKeepChangeOverAndSlew()
     {
         //Arrange
         Dictionary<int, Telescope> telescopes = DataSets.Medium.Telescopes.ToDictionary(t => t.Id);
+        Dictionary<int, Target> targets = DataSets.Medium.Targets.ToDictionary(t => t.Id);
+        Dictionary<int, int> targetIds = DataSets.Medium.ObservationBlocks.ToDictionary(b => b.Id, b => b.TargetId);
 
         //Act
         List<Assignment> violations = [];
@@ -32,7 +34,9 @@ public sealed class PlanFeasibilityTests
             List<Assignment> ordered = telescope.Select(a => a.Assignment).OrderBy(a => a.Start).ToList();
             for(int i = 1; i < ordered.Count; i++)
             {
-                int gap = ordered[i - 1].InstrumentId == ordered[i].InstrumentId ? 0 : telescopes[telescope.Key.TelescopeId].ChangeOverMinutes;
+                Telescope used = telescopes[telescope.Key.TelescopeId];
+                int changeOver = ordered[i - 1].InstrumentId == ordered[i].InstrumentId ? 0 : used.ChangeOverMinutes;
+                int gap = Math.Max(changeOver, SlewMinutes(used, ordered[i - 1], ordered[i]));
                 DateTimeOffset earliestStart = ordered[i - 1].End.AddMinutes(gap);
                 if(ordered[i].Start < earliestStart)
                 {
@@ -44,6 +48,22 @@ public sealed class PlanFeasibilityTests
         //Assert
         await Assert.That(Assignments().Count).IsGreaterThan(1000);
         await Assert.That(violations).IsEmpty();
+
+        int SlewMinutes(Telescope telescope, Assignment previous, Assignment next)
+        {
+            Target from = targets[targetIds[previous.ObservationBlockId]];
+            Target to = targets[targetIds[next.ObservationBlockId]];
+            if(from.Id == to.Id)
+            {
+                return 0;
+            }
+            return SlewTime.Minutes(
+                from: new SkyDirection(from.RightAscensionDeg, from.DeclinationDeg),
+                to: new SkyDirection(to.RightAscensionDeg, to.DeclinationDeg),
+                slewRateDegPerMin: telescope.SlewRateDegPerMin,
+                settleMinutes: telescope.SettleMinutes
+            );
+        }
 
         static IEnumerable<IGrouping<(Guid Id, int TelescopeId), (NightPlan Plan, Assignment Assignment)>> AssignmentsByTelescope()
         {

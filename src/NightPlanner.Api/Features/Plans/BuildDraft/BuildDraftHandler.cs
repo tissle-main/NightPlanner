@@ -27,7 +27,7 @@ internal sealed partial class BuildDraftHandler(
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "Built draft {PlanId} for night {NightId} with {Strategy}: "
+        Message = "Built draft {PlanId} for night {NightId} with {Strategy}, order optimized: {OrderOptimized}: "
             + "{Assigned} assigned, {Unscheduled} unscheduled, value {PlanValue}, {ElapsedMs} ms"
     )]
     private static partial void LogBuilt(
@@ -35,6 +35,7 @@ internal sealed partial class BuildDraftHandler(
         Guid planId,
         int nightId,
         string strategy,
+        bool orderOptimized,
         int assigned,
         int unscheduled,
         decimal planValue,
@@ -87,29 +88,30 @@ internal sealed partial class BuildDraftHandler(
         await transaction.CommitAsync(cancellationToken);
         return plan.Id;
     }
-    public async Task<BuiltDraft> HandleAsync(Site site, Night night, string strategy, CancellationToken cancellationToken)
+    public async Task<BuiltDraft> HandleAsync(Site site, Night night, string strategy, bool optimizeOrder, CancellationToken cancellationToken)
     {
         DateTimeOffset now = thisTimeProvider.GetUtcNow();
         night.RequireNotEnded(now);
         PlanningSnapshot snapshot = await LoadAsync(site, night, now, cancellationToken);
 
         long started = thisTimeProvider.GetTimestamp();
-        NightPlanDraft draft = NightPlanBuilder.Build(snapshot, strategy, cancellationToken);
+        NightPlanDraft draft = NightPlanBuilder.Build(snapshot, strategy, optimizeOrder, cancellationToken);
         TimeSpan elapsed = thisTimeProvider.GetElapsedTime(started);
 
         Guid planId = await SaveAsync(night.Id, strategy, draft, now, cancellationToken);
-        thisMetrics.RecordPlanned(elapsed, strategy);
+        thisMetrics.RecordPlanned(elapsed, strategy, optimizeOrder);
         LogBuilt(
             logger: thisLogger,
             planId: planId,
             nightId: night.Id,
             strategy: strategy,
+            orderOptimized: optimizeOrder,
             assigned: draft.Assignments.Count,
             unscheduled: draft.Unscheduled.Count,
             planValue: draft.PlanValue,
             elapsedMs: elapsed.TotalMilliseconds
         );
-        return new BuiltDraft(planId, elapsed);
+        return new BuiltDraft(planId, elapsed, draft.Optimization);
     }
     #endregion
 }

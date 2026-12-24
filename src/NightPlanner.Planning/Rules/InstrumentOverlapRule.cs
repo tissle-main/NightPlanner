@@ -1,3 +1,5 @@
+using NightPlanner.Planning.Snapshots;
+
 namespace NightPlanner.Planning.Rules;
 
 internal sealed class InstrumentOverlapRule : SeparationRule
@@ -21,6 +23,7 @@ internal sealed class InstrumentOverlapRule : SeparationRule
         return plan.WithInstrument(slot.InstrumentId);
     }
     protected override StartRange? ForbiddenStarts(
+        PlanningBlock block,
         InstrumentSlot slot,
         int durationMinutes,
         PlannedAssignment other,

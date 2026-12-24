@@ -29,7 +29,9 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
         Dictionary<int, PlanningInstrument> instruments = await installed.ToDictionaryAsync(i => i.Id, cancellationToken);
         IQueryable<Telescope> onSite = thisDb.Telescopes.AsNoTracking().Where(t => t.SiteId == night.SiteId).OrderBy(t => t.Id);
         List<Telescope> telescopes = await onSite.ToListAsync(cancellationToken);
-        return telescopes.Select(t => new PlanningTelescope(t.Id, t.ChangeOverMinutes, InstalledOn(t.Id))).ToList();
+        return telescopes.Select(
+            t => new PlanningTelescope(t.Id, t.ChangeOverMinutes, t.SlewRateDegPerMin, t.SettleMinutes, InstalledOn(t.Id))
+        ).ToList();
 
         List<PlanningInstrument> InstalledOn(int telescopeId)
         {
@@ -107,6 +109,10 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
         int[] programIds = blocks.Select(b => b.ProgramId).OfType<int>().Distinct().ToArray();
         IQueryable<ScienceProgram> programs = thisDb.Programs.AsNoTracking().Where(p => programIds.Contains(p.Id));
         List<ScienceProgram> loadedPrograms = await programs.ToListAsync(cancellationToken);
+        int[] targetIds = blocks.Select(b => b.TargetId).Distinct().ToArray();
+        IQueryable<PlanningTarget> targets = thisDb.Targets.Where(t => targetIds.Contains(t.Id)).Select(
+            t => new PlanningTarget(t.Id, t.RightAscensionDeg, t.DeclinationDeg)
+        );
         IQueryable<VisibilityWindow> windows = thisDb.VisibilityWindows.AsNoTracking().Where(w => w.NightId == night.Id);
 
         //Forecast intervals last an hour, so the one that covers the start of the night begins less than an hour before it.
@@ -119,6 +125,7 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
             Night: night.Interval,
             Now: now,
             Telescopes: telescopes,
+            Targets: await targets.ToListAsync(cancellationToken),
             Weather: await weather.ToListAsync(cancellationToken),
             VisibilityWindows: await windows.ToListAsync(cancellationToken),
             Programs: loadedPrograms.Select(p => new PlanningProgram(p.Id, p.Category, p.RemainingMinutes)).ToList(),

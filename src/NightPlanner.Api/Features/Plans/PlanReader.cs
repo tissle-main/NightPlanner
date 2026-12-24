@@ -102,7 +102,8 @@ internal sealed class PlanReader(AppDbContext thisDb)
                 )
             ).ToList(),
             Unscheduled: await ReadUnscheduledAsync(planId, cancellationToken),
-            ElapsedMs: null
+            ElapsedMs: null,
+            Optimization: null
         );
     }
 }

@@ -9,12 +9,27 @@ using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.Plans;
 using NightPlanner.Domain.Sites;
+using NightPlanner.Planning;
 using NightPlanner.Planning.Strategies;
 
 namespace NightPlanner.Api.Features.Plans.BuildDraft;
 
 internal static class BuildDraftEndpoint
 {
+    private static OrderOptimizationResponse? ToResponse(OrderOptimization? optimization)
+    {
+        if(optimization is null)
+        {
+            return null;
+        }
+        return new OrderOptimizationResponse(
+            OverheadMinutesBefore: optimization.OverheadMinutesBefore,
+            OverheadMinutesReordered: optimization.OverheadMinutesReordered,
+            OverheadMinutesAfter: optimization.OverheadMinutesAfter,
+            PlanValueBefore: decimal.Round(optimization.PlanValueBefore, 2),
+            PlanValueAfter: decimal.Round(optimization.PlanValueAfter, 2)
+        );
+    }
     private static async Task<Results<Created<PlanResponse>, ProblemHttpResult>> BuildAsync(
         int siteId,
         DateOnly date,
@@ -22,7 +37,8 @@ internal static class BuildDraftEndpoint
         BuildDraftHandler handler,
         PlanReader reader,
         CancellationToken cancellationToken,
-        string strategy = PlanningStrategies.Default
+        string strategy = PlanningStrategies.Default,
+        bool optimizeOrder = false
     )
     {
         if(!PlanningStrategies.Names.Contains(strategy))
@@ -47,12 +63,13 @@ internal static class BuildDraftEndpoint
                 detail: "The night already has a published plan, so a draft could not be published."
             );
         }
-        BuiltDraft draft = await handler.HandleAsync(site, night, strategy, cancellationToken);
+        BuiltDraft draft = await handler.HandleAsync(site, night, strategy, optimizeOrder, cancellationToken);
         PlanResponse? saved = await reader.ReadAsync(draft.PlanId, cancellationToken);
         PlanResponse stored = saved ?? throw new UnreachableException("The saved draft is missing.");
         PlanResponse plan = stored with
         {
             ElapsedMs = (long)draft.Elapsed.TotalMilliseconds,
+            Optimization = ToResponse(draft.Optimization),
         };
         return TypedResults.Created($"/api/plans/{draft.PlanId}", plan);
     }

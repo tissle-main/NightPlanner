@@ -16,9 +16,13 @@ internal sealed class PlanningMetrics(IMeterFactory meterFactory)
         description: "Time to build a night plan from loaded data."
     );
 
-    public void RecordPlanned(TimeSpan elapsed, string strategy)
+    public void RecordPlanned(TimeSpan elapsed, string strategy, bool orderOptimized)
     {
-        this.duration.Record(elapsed.TotalSeconds, new KeyValuePair<string, object?>("strategy", strategy));
+        this.duration.Record(
+            value: elapsed.TotalSeconds,
+            tag1: new KeyValuePair<string, object?>("strategy", strategy),
+            tag2: new KeyValuePair<string, object?>("order_optimized", orderOptimized)
+        );
     }
     #endregion
 }

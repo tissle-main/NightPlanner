@@ -13,13 +13,22 @@ internal static class RandomNights
     private const int Targets = 3;
     private const int Programs = 2;
 
-    private static readonly Gen<PlanningTelescope[]> Telescopes = Gen.Int[0, 20].Array[2].Select(changeOver =>
+    private static readonly Gen<PlanningTelescope[]> Telescopes = Gen.Select(
+        gen1: Gen.Int[0, 20].Array[2],
+        gen2: Gen.Int[5, 30].Array[2],
+        gen3: Gen.Int[0, 3].Array[2]
+    ).Select(selector: static PlanningTelescope[](int[] changeOver, int[] rate, int[] settle) =>
     {
-        return new[]
-        {
-            new PlanningTelescope(1, changeOver[0], [new PlanningInstrument(1, ["imaging"]), new PlanningInstrument(2, ["spectroscopy"])]),
-            new PlanningTelescope(2, changeOver[1], [new PlanningInstrument(3, ["imaging", "spectroscopy"])]),
-        };
+        PlanningInstrument[] first = [new PlanningInstrument(1, ["imaging"]), new PlanningInstrument(2, ["spectroscopy"])];
+        return
+        [
+            new PlanningTelescope(1, changeOver[0], rate[0], settle[0], first),
+            new PlanningTelescope(2, changeOver[1], rate[1], settle[1], [new PlanningInstrument(3, ["imaging", "spectroscopy"])]),
+        ];
+    });
+    private static readonly Gen<PlanningTarget[]> Coordinates = Gen.Select(Gen.Int[0, 359], Gen.Int[-90, 90]).Array[Targets].Select(positions =>
+    {
+        return positions.Index().Select(p => new PlanningTarget(p.Index + 1, p.Item.Item1, p.Item.Item2)).ToArray();
     });
     private static readonly Gen<WeatherForecastHour?> Hour = Gen.Select(Gen.Int[0, 60], Gen.Int[50, 150], Gen.Int[0, 11]).Select(
         selector: static WeatherForecastHour?(int cloud, int seeing, int kind) =>
@@ -45,7 +54,8 @@ internal static class RandomNights
         gen3: Windows,
         gen4: Gen.Int[0, 300].Array[Programs],
         gen5: Gen.Int[0, 14].SelectMany(Blocks),
-        gen6: Gen.Int[-60, 90]
+        gen6: Gen.Int[-60, 90],
+        gen7: Coordinates
     ).Select(
         selector: static PlanningSnapshot(
             PlanningTelescope[] telescopes,
@@ -53,7 +63,8 @@ internal static class RandomNights
             (int Target, int Start, int Length)[] windows,
             int[] quotas,
             PlanningBlock[] blocks,
-            int now
+            int now,
+            PlanningTarget[] targets
         ) =>
         {
             //A short night with little time, so that every rule gets in the way of some blocks.
@@ -62,6 +73,7 @@ internal static class RandomNights
                 Night: new TimeInterval(Nights.Dusk, Nights.Dusk.AddHours(Hours)),
                 Now: Nights.At(now),
                 Telescopes: telescopes,
+                Targets: targets,
                 Weather: hours.Index().Where(h => h.Item is not null).Select(h => At(h.Index, h.Item!)).ToList(),
                 VisibilityWindows: windows.Select(
                     w => new VisibilityWindow(w.Target, nightId: 1, Nights.At(w.Start), Nights.At(w.Start + w.Length))

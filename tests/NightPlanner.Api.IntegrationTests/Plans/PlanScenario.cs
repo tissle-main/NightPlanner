@@ -85,6 +85,18 @@ internal sealed record PlanScenario(
             Capability: capability
         );
     }
+    public static async Task<int> AddDistantTargetAsync(ApiFactory factory, PlanScenario scenario, CancellationToken cancellationToken)
+    {
+        //Example 7 of the specification: the telescope needs 5 minutes to turn to it from the target of the scenario.
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Target target = new($"Distant {scenario.TargetId}", rightAscensionDeg: 40d, declinationDeg: 20d);
+        db.Targets.Add(target);
+        await db.SaveChangesAsync(cancellationToken);
+        db.VisibilityWindows.Add(new VisibilityWindow(target.Id, scenario.NightId, Dusk, Dusk.AddHours(4)));
+        await db.SaveChangesAsync(cancellationToken);
+        return target.Id;
+    }
     public static async Task StoreAsync(ApiFactory factory, CancellationToken cancellationToken, params ObservationBlock[] blocks)
     {
         await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();

@@ -27,7 +27,7 @@ public class AvailabilityBenchmarks
     {
         //All instruments of a medium night whose plan has been filled by the default strategy.
         PlanningSnapshot snapshot = MediumNight.Snapshot(SiteId, StrategyComparison.NightsAhead);
-        NightPlanDraft draft = NightPlanBuilder.Build(snapshot, PlanningStrategies.Default, CancellationToken.None);
+        NightPlanDraft draft = NightPlanBuilder.Build(snapshot, PlanningStrategies.Default, optimizeOrder: false, CancellationToken.None);
         this.night = new PublishedNight(snapshot with { Blocks = [] }, draft.Assignments);
         this.request = new AvailabilityRequest(
             From: snapshot.Night.Start,

@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NightPlanner.Api.Features.Plans;
+using NightPlanner.Api.Features.Plans.BuildDraft;
 using NightPlanner.Api.Features.Sites;
 using NightPlanner.Api.Infrastructure.Errors;
 using NightPlanner.Api.Infrastructure.Paging;
@@ -88,6 +89,47 @@ public sealed class BuildDraftTests(ApiFactory thisFactory)
         await Assert.That(Describe(stored!)).IsEqualTo(Describe(built));
         await Assert.That(allPending).IsTrue();
         await Assert.That(program.ReservedMinutes).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Post_OptimizesOrder_WhenRequested(CancellationToken cancellationToken)
+    {
+        //Arrange: the blocks alternate between two targets that are 5 minutes away from each other.
+        PlanScenario scenario = await PlanScenario.CreateAsync(thisFactory, cancellationToken);
+        PlanScenario distant = scenario with
+        {
+            TargetId = await PlanScenario.AddDistantTargetAsync(thisFactory, scenario, cancellationToken),
+        };
+        ObservationBlock[] alternating =
+        [
+            scenario.Block(durationMinutes: 30),
+            distant.Block(durationMinutes: 30),
+            scenario.Block(durationMinutes: 30),
+            distant.Block(durationMinutes: 30),
+        ];
+        await PlanScenario.StoreAsync(thisFactory, cancellationToken, alternating);
+        using HttpClient client = thisFactory.CreateAuthenticatedClient();
+
+        //Act
+        PlanResponse plain = await scenario.BuildDraftAsync(client, cancellationToken);
+        using HttpResponseMessage response = await client.PostAsync(
+            requestUri: new Uri($"{scenario.PlansPath}?optimizeOrder=true", UriKind.Relative),
+            content: null,
+            cancellationToken: cancellationToken
+        );
+        PlanResponse? optimized = await response.Content.ReadFromJsonAsync<PlanResponse>(cancellationToken);
+
+        //Assert
+        await Assert.That(plain.Optimization).IsNull();
+        await Assert.That(plain.Assignments[^1].End).IsEqualTo(PlanScenario.Dusk.AddMinutes(135));
+        await Assert.That(optimized!.Assignments[^1].End).IsEqualTo(PlanScenario.Dusk.AddMinutes(125));
+        await Assert.That(optimized.Optimization).IsEqualTo(new OrderOptimizationResponse(
+            OverheadMinutesBefore: 15,
+            OverheadMinutesReordered: 5,
+            OverheadMinutesAfter: 5,
+            PlanValueBefore: optimized.PlanValue,
+            PlanValueAfter: optimized.PlanValue
+        ));
     }
 
     [Test]

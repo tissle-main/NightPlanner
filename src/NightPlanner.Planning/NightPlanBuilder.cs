@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using NightPlanner.Planning.Ordering;
 using NightPlanner.Planning.Rules;
 using NightPlanner.Planning.Snapshots;
 using NightPlanner.Planning.Strategies;
@@ -13,12 +14,18 @@ public static class NightPlanBuilder
             ?? throw new UnreachableException($"Observation block {block.Id} still fits into the plan.");
         return blocking.UnscheduledReason;
     }
-    public static NightPlanDraft Build(PlanningSnapshot snapshot, string strategyName, CancellationToken cancellationToken)
+    public static NightPlanDraft Build(PlanningSnapshot snapshot, string strategyName, bool optimizeOrder, CancellationToken cancellationToken)
     {
         IPlanningStrategy strategy = PlanningStrategies.All.Single(s => s.Name == strategyName);
         NightConditions conditions = new(snapshot);
         PlanState plan = new(conditions);
-        strategy.Fill(plan, new PlacementSearch(RuleSet.Standard, plan), cancellationToken);
+        PlacementSearch search = new(RuleSet.Standard, plan);
+        strategy.Fill(plan, search, cancellationToken);
+        OrderOptimization? optimization = null;
+        if(optimizeOrder)
+        {
+            optimization = new OrderOptimizer(RuleSet.Standard, plan, search).Run(cancellationToken);
+        }
 
         List<UnscheduledBlock> unscheduled = [];
         foreach(PlanningBlock block in Unplanned())
@@ -35,7 +42,8 @@ public static class NightPlanBuilder
         return new NightPlanDraft(
             Assignments: assignments.Select(conditions.ToDraft).ToList(),
             Unscheduled: unscheduled,
-            PlanValue: conditions.PlanValueOf(assignments)
+            PlanValue: conditions.PlanValueOf(assignments),
+            Optimization: optimization
         );
 
         IEnumerable<PlanningBlock> Unplanned()

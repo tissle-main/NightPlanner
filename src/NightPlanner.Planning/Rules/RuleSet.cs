@@ -19,6 +19,7 @@ internal sealed class RuleSet(IReadOnlyList<IPlanningRule> rules)
             new QuotaRule(),
             new TelescopeOverlapRule(),
             new ChangeOverRule(),
+            new SlewRule(),
             new InstrumentOverlapRule(),
         ]
     );
@@ -75,6 +76,12 @@ internal sealed class RuleSet(IReadOnlyList<IPlanningRule> rules)
     public IReadOnlyList<Separation> SeparationsOf(PlanningBlock block, InstrumentSlot slot, PlanState plan)
     {
         return this.separationRules.Where(r => Applies(r, block)).SelectMany(r => r.SeparationsOf(block, slot, plan)).ToList();
+    }
+    public int GapAfter(PlannedAssignment previous, PlannedAssignment next, NightConditions conditions)
+    {
+        //The rules run in parallel, so the longest gap is enough for all of them.
+        IEnumerable<SeparationRule> applied = this.separationRules.Where(r => Applies(r, previous.Block) && Applies(r, next.Block));
+        return applied.Max(r => r.GapAfter(previous, next, conditions));
     }
     public IReadOnlyList<RuleViolation> Check(PlanState plan)
     {

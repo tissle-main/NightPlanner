@@ -47,7 +47,7 @@ public sealed class NightPlanCheckerTests
         //Act //Assert
         RandomNights.Snapshots.Sample(snapshot =>
         {
-            NightPlanDraft draft = NightPlanBuilder.Build(snapshot, strategy, CancellationToken.None);
+            NightPlanDraft draft = NightPlanBuilder.Build(snapshot, strategy, optimizeOrder: false, CancellationToken.None);
             return NightPlanChecker.Check(snapshot, draft.Assignments).Count == 0;
         }, iter: 1_000);
     }

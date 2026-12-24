@@ -108,6 +108,37 @@ public sealed class ChangeAssignmentsTests(ApiFactory thisFactory)
     }
 
     [Test]
+    [Arguments(65, HttpStatusCode.OK)]
+    [Arguments(64, HttpStatusCode.Conflict)]
+    public async Task Change_RequiresTimeToSlew(int minute, HttpStatusCode expected, CancellationToken cancellationToken)
+    {
+        //Arrange
+        PlanScenario scenario = await PlanScenario.CreateAsync(thisFactory, cancellationToken);
+        ObservationBlock planned = scenario.Block();
+        await PlanScenario.StoreAsync(thisFactory, cancellationToken, planned);
+        using HttpClient client = thisFactory.CreateAuthenticatedClient();
+        Guid planId = await PublishAsync(scenario, client, cancellationToken);
+        PlanScenario distant = scenario with
+        {
+            TargetId = await PlanScenario.AddDistantTargetAsync(thisFactory, scenario, cancellationToken),
+        };
+        ObservationBlock added = distant.Block();
+        await PlanScenario.StoreAsync(thisFactory, cancellationToken, added);
+
+        //Act
+        using HttpResponseMessage response = await client.ChangeAsync(
+            planId: planId,
+            changes: new { add = new[] { Addition(scenario, added, minute) } },
+            cancellationToken: cancellationToken
+        );
+        string violations = response.IsSuccessStatusCode ? "" : await response.ReadViolationsAsync(cancellationToken);
+
+        //Assert
+        await Assert.That(response.StatusCode).IsEqualTo(expected);
+        await Assert.That(violations).IsEqualTo(expected == HttpStatusCode.OK ? "" : $"I12:{added.Id}");
+    }
+
+    [Test]
     public async Task Change_ReportsDependentBlock_WhenPredecessorIsRemoved(CancellationToken cancellationToken)
     {
         //Arrange

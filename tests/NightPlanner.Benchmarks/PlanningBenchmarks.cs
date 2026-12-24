@@ -34,7 +34,7 @@ public class PlanningBenchmarks
     [Benchmark]
     public NightPlanDraft Build()
     {
-        return NightPlanBuilder.Build(this.snapshot!, Strategy, CancellationToken.None);
+        return NightPlanBuilder.Build(this.snapshot!, Strategy, optimizeOrder: false, CancellationToken.None);
     }
     #endregion
 }

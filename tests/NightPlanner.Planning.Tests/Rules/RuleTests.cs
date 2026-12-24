@@ -313,6 +313,59 @@ public sealed class RuleTests
     }
 
     [Test]
+    [Arguments(Nights.Imager, 45, "")]
+    [Arguments(Nights.Imager, 44, "I12:2-1")]
+    [Arguments(Nights.Spectrograph, 55, "")]
+    [Arguments(Nights.Spectrograph, 54, "I7:2-1")]
+    [Arguments(Nights.Spectrograph, 44, "I7:2-1 I12:2-1")]
+    public async Task Slew_FollowsSpecificationExample(int instrumentId, int secondStart, string expected)
+    {
+        //Arrange: 22:00-22:40 on the first target, the second one is 5 minutes away.
+        PlanningBlock first = Nights.Block(1, duration: 40);
+        string capability = instrumentId == Nights.Imager ? "imaging" : "spectroscopy";
+        PlanningBlock second = Nights.Block(2, capability: capability, target: Nights.DistantTarget);
+
+        //Act
+        string violations = Nights.Violations(
+            snapshot: Nights.SnapshotOfBothTargets(first, second),
+            assignments:
+            [
+                Nights.Assignment(first, start: 0),
+                Nights.Assignment(second, secondStart, new InstrumentSlot(Nights.Telescope, instrumentId)),
+            ]
+        );
+
+        //Assert
+        await Assert.That(violations).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task Slew_IsNotCheckedAroundTargetOfOpportunity()
+    {
+        //Arrange: nothing separates the target of opportunity from its neighbours, and it separates them from each other.
+        PlanningBlock first = Nights.Block(1, duration: 40);
+        PlanningBlock opportunity = Opportunities.Block(2, duration: 5, windowStart: 40, deadline: 45) with
+        {
+            TargetId = Nights.DistantTarget,
+        };
+        PlanningBlock last = Nights.Block(3, target: Nights.DistantTarget);
+
+        //Act
+        string violations = Nights.Violations(
+            snapshot: Nights.SnapshotOfBothTargets(first, opportunity, last),
+            assignments:
+            [
+                Nights.Assignment(first, start: 0),
+                Nights.Assignment(opportunity, start: 40),
+                Nights.Assignment(last, start: 45),
+            ]
+        );
+
+        //Assert
+        await Assert.That(violations).IsEqualTo("");
+    }
+
+    [Test]
     [Arguments(60, "")]
     [Arguments(59, "I11:2-1")]
     public async Task InstrumentOverlap_IsCheckedAcrossTelescopes(int secondStart, string expected)
@@ -321,9 +374,17 @@ public sealed class RuleTests
         PlanningBlock first = Nights.Block(1);
         PlanningBlock second = Nights.Block(2);
         PlanningInstrument imager = new(Nights.Imager, ["imaging"]);
+        PlanningTelescope telescope = new(Nights.Telescope, Nights.ChangeOverMinutes, Nights.SlewRateDegPerMin, Nights.SettleMinutes, [imager]);
         PlanningSnapshot snapshot = Nights.Snapshot(first, second) with
         {
-            Telescopes = [new PlanningTelescope(1, ChangeOverMinutes: 15, [imager]), new PlanningTelescope(2, ChangeOverMinutes: 15, [imager])],
+            Telescopes =
+            [
+                telescope,
+                telescope with
+                {
+                    Id = 2,
+                },
+            ],
         };
 
         //Act
