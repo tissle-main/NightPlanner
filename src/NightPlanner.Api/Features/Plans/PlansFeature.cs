@@ -2,6 +2,8 @@ using FluentValidation;
 using NightPlanner.Api.Features.Plans.BuildDraft;
 using NightPlanner.Api.Features.Plans.ChangeAssignments;
 using NightPlanner.Api.Features.Plans.Publish;
+using NightPlanner.Api.Features.Plans.Rollback;
+using NightPlanner.Api.Features.Plans.Versions;
 using NightPlanner.Api.Infrastructure.Idempotency;
 using NightPlanner.Api.Infrastructure.Observability;
 using NightPlanner.Api.Persistence;
@@ -20,6 +22,7 @@ internal static class PlansFeature
         services.AddScoped<BuildDraftHandler>();
         services.AddScoped<PublishPlanHandler>();
         services.AddScoped<ChangeAssignmentsHandler>();
+        services.AddScoped<RollbackHandler>();
         services.AddSingleton<IValidator<ChangeAssignmentsRequest>, ChangeAssignmentsValidator>();
         return services;
     }
@@ -30,6 +33,8 @@ internal static class PlansFeature
         app.MapPublishedPlan();
         app.MapPublishPlan();
         app.MapChangeAssignments();
+        app.MapPlanVersions();
+        app.MapRollback();
         return app;
     }
 }

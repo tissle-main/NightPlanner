@@ -24,7 +24,7 @@ internal static class WithdrawEndpoint
         {
             return TypedResults.Forbid();
         }
-        WithdrawalResponse response = await handler.HandleAsync(id, programId, cancellationToken);
+        WithdrawalResponse response = await handler.HandleAsync(id, programId, user.RequireUserId(), cancellationToken);
         return TypedResults.Ok(response);
     }
 

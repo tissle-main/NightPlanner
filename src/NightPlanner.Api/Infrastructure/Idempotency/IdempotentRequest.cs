@@ -19,8 +19,7 @@ internal sealed record IdempotentRequest(string UserId, string Key, string Reque
         {
             return null;
         }
-        string userId = user.FindFirstValue(ApiClaims.UserId) ?? throw new InvalidOperationException("The token has no user identifier.");
-        return new IdempotentRequest(userId, key, request);
+        return new IdempotentRequest(user.RequireUserId(), key, request);
     }
     #endregion
 }

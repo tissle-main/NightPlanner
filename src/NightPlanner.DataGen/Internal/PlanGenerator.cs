@@ -4,7 +4,12 @@ namespace NightPlanner.DataGen.Internal;
 
 internal static class PlanGenerator
 {
-    public static List<NightPlan> Generate(NightSchedule schedule, IReadOnlyList<Slot> slots, Workload workload, ulong seed)
+    public static (List<NightPlan> Plans, List<PlanVersion> Versions) Generate(
+        NightSchedule schedule,
+        IReadOnlyList<Slot> slots,
+        Workload workload,
+        ulong seed
+    )
     {
         DataRandom random = new(seed, "plans");
         IEnumerable<(Slot Slot, int BlockId)> placed = slots.Select(
@@ -15,6 +20,7 @@ internal static class PlanGenerator
         );
         ILookup<int, (Slot Slot, int BlockId)> byNight = placed.ToLookup(s => s.Slot.Context.Night.Id);
         List<NightPlan> plans = [];
+        List<PlanVersion> versions = [];
         foreach(NightContext context in schedule.Nights)
         {
             if(context.Stage == PlanStage.Unplanned)
@@ -29,13 +35,13 @@ internal static class PlanGenerator
             {
                 plan.Assign(blockId, slot.TelescopeId, slot.Instrument.Id, slot.Start, slot.End);
             }
-            plan.Publish(context.PublishedAt);
+            versions.Add(plan.Publish(context.PublishedAt));
             if(context.Stage == PlanStage.Completed)
             {
                 plan.Close(context.Night.End);
             }
             plans.Add(plan);
         }
-        return plans;
+        return (plans, versions);
     }
 }

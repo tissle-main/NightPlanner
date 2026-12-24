@@ -111,6 +111,68 @@ namespace NightPlanner.Api.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NightPlanner.Api.Persistence.AuditEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("action");
+
+                    b.Property<int?>("CauseBlockId")
+                        .HasColumnType("integer")
+                        .HasColumnName("cause_block_id");
+
+                    b.Property<string>("Details")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("details");
+
+                    b.Property<int>("ObservationBlockId")
+                        .HasColumnType("integer")
+                        .HasColumnName("observation_block_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<int>("ProgramId")
+                        .HasColumnType("integer")
+                        .HasColumnName("program_id");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_entries");
+
+                    b.HasIndex("CauseBlockId")
+                        .HasDatabaseName("ix_audit_entries_cause_block_id");
+
+                    b.HasIndex("ObservationBlockId")
+                        .HasDatabaseName("ix_audit_entries_observation_block_id");
+
+                    b.HasIndex("OccurredAt", "Id")
+                        .HasDatabaseName("ix_audit_entries_occurred_at_id");
+
+                    b.HasIndex("ProgramId", "OccurredAt", "Id")
+                        .HasDatabaseName("ix_audit_entries_program_id_occurred_at_id");
+
+                    b.HasIndex("UserId", "OccurredAt", "Id")
+                        .HasDatabaseName("ix_audit_entries_user_id_occurred_at_id");
+
+                    b.ToTable("audit_entries", (string)null);
+                });
+
             modelBuilder.Entity("NightPlanner.Api.Persistence.IdempotencyRecord", b =>
                 {
                     b.Property<string>("UserId")
@@ -317,6 +379,10 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<int>("LastVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_version");
+
                     b.Property<int>("NightId")
                         .HasColumnType("integer")
                         .HasColumnName("night_id");
@@ -348,6 +414,46 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .HasFilter("status = 'Published'");
 
                     b.ToTable("night_plans", (string)null);
+                });
+
+            modelBuilder.Entity("NightPlanner.Domain.Plans.PlanVersion", b =>
+                {
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("AuthorId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Cause")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("cause");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("RestoredNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("restored_number");
+
+                    b.HasKey("PlanId", "Number")
+                        .HasName("pk_plan_versions");
+
+                    b.ToTable("plan_versions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_plan_versions_number", "number >= 1");
+
+                            t.HasCheckConstraint("ck_plan_versions_restored_number", "(cause = 'Rollback') = (restored_number IS NOT NULL) AND restored_number < number");
+                        });
                 });
 
             modelBuilder.Entity("NightPlanner.Domain.Programs.ScienceProgram", b =>
@@ -659,6 +765,29 @@ namespace NightPlanner.Api.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NightPlanner.Api.Persistence.AuditEntry", b =>
+                {
+                    b.HasOne("NightPlanner.Domain.ObservationBlocks.ObservationBlock", null)
+                        .WithMany()
+                        .HasForeignKey("CauseBlockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_audit_entries_observation_blocks_cause_block_id");
+
+                    b.HasOne("NightPlanner.Domain.ObservationBlocks.ObservationBlock", null)
+                        .WithMany()
+                        .HasForeignKey("ObservationBlockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_entries_observation_blocks_observation_block_id");
+
+                    b.HasOne("NightPlanner.Domain.Programs.ScienceProgram", null)
+                        .WithMany()
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_entries_programs_program_id");
+                });
+
             modelBuilder.Entity("NightPlanner.Api.Persistence.UnscheduledPlanBlock", b =>
                 {
                     b.HasOne("NightPlanner.Domain.ObservationBlocks.ObservationBlock", null)
@@ -876,6 +1005,91 @@ namespace NightPlanner.Api.Persistence.Migrations
                                 .OnDelete(DeleteBehavior.Restrict)
                                 .IsRequired()
                                 .HasConstraintName("fk_assignments_telescopes_telescope_id");
+                        });
+
+                    b.Navigation("Assignments");
+                });
+
+            modelBuilder.Entity("NightPlanner.Domain.Plans.PlanVersion", b =>
+                {
+                    b.HasOne("NightPlanner.Domain.Plans.NightPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_plan_versions_night_plans_plan_id");
+
+                    b.OwnsMany("NightPlanner.Domain.Plans.PlanVersionAssignment", "Assignments", b1 =>
+                        {
+                            b1.Property<Guid>("PlanId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("plan_id");
+
+                            b1.Property<int>("VersionNumber")
+                                .HasColumnType("integer")
+                                .HasColumnName("version_number");
+
+                            b1.Property<int>("ObservationBlockId")
+                                .HasColumnType("integer")
+                                .HasColumnName("observation_block_id");
+
+                            b1.Property<DateTimeOffset>("End")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("end");
+
+                            b1.Property<int>("InstrumentId")
+                                .HasColumnType("integer")
+                                .HasColumnName("instrument_id");
+
+                            b1.Property<DateTimeOffset>("Start")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("start");
+
+                            b1.Property<int>("TelescopeId")
+                                .HasColumnType("integer")
+                                .HasColumnName("telescope_id");
+
+                            b1.HasKey("PlanId", "VersionNumber", "ObservationBlockId")
+                                .HasName("pk_plan_version_assignments");
+
+                            b1.HasIndex("InstrumentId")
+                                .HasDatabaseName("ix_plan_version_assignments_instrument_id");
+
+                            b1.HasIndex("ObservationBlockId")
+                                .HasDatabaseName("ix_plan_version_assignments_observation_block_id");
+
+                            b1.HasIndex("TelescopeId")
+                                .HasDatabaseName("ix_plan_version_assignments_telescope_id");
+
+                            b1.ToTable("plan_version_assignments", null, t =>
+                                {
+                                    t.HasCheckConstraint("ck_plan_version_assignments_interval", "\"end\" > start");
+                                });
+
+                            b1.HasOne("NightPlanner.Domain.Sites.Instrument", null)
+                                .WithMany()
+                                .HasForeignKey("InstrumentId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_plan_version_assignments_instruments_instrument_id");
+
+                            b1.HasOne("NightPlanner.Domain.ObservationBlocks.ObservationBlock", null)
+                                .WithMany()
+                                .HasForeignKey("ObservationBlockId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_plan_version_assignments_observation_blocks_observation_blo");
+
+                            b1.HasOne("NightPlanner.Domain.Sites.Telescope", null)
+                                .WithMany()
+                                .HasForeignKey("TelescopeId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_plan_version_assignments_telescopes_telescope_id");
+
+                            b1.WithOwner()
+                                .HasForeignKey("PlanId", "VersionNumber")
+                                .HasConstraintName("fk_plan_version_assignments_plan_versions_plan_id_version_numb");
                         });
 
                     b.Navigation("Assignments");

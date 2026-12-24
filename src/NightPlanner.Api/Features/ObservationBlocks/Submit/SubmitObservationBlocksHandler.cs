@@ -142,6 +142,7 @@ internal sealed partial class SubmitObservationBlocksHandler(
     public async Task<SubmissionOutcome> HandleAsync(
         int programId,
         IReadOnlyList<NewObservationBlock> items,
+        string userId,
         CancellationToken cancellationToken
     )
     {
@@ -160,6 +161,9 @@ internal sealed partial class SubmitObservationBlocksHandler(
         {
             return new SubmissionOutcome([], errors.Values.ToList());
         }
+        thisDb.AuditEntries.AddRange(blocks.OfType<ObservationBlock>().Select(
+            b => new AuditEntry(userId, AuditAction.Submission, programId, b.Id, b.SubmittedAt)
+        ));
         await thisDb.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         LogSubmitted(thisLogger, items.Count, programId);

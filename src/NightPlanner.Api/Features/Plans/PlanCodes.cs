@@ -3,6 +3,7 @@ namespace NightPlanner.Api.Features.Plans;
 internal static class PlanCodes
 {
     public const string NotFound = "plan_not_found";
+    public const string VersionNotFound = "plan_version_not_found";
     public const string NightNotFound = "night_not_found";
     public const string NightAlreadyPublished = "night_already_published";
     public const string NotPublished = "plan_not_published";

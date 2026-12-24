@@ -18,5 +18,6 @@ public sealed record DataSet(
     IReadOnlyList<VisibilityWindow> VisibilityWindows,
     IReadOnlyList<WeatherForecastHour> WeatherForecastHours,
     IReadOnlyList<ObservationBlock> ObservationBlocks,
-    IReadOnlyList<NightPlan> Plans
+    IReadOnlyList<NightPlan> Plans,
+    IReadOnlyList<PlanVersion> PlanVersions
 );

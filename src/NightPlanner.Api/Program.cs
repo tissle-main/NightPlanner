@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NightPlanner.Api.Features.Audit;
 using NightPlanner.Api.Features.Auth;
 using NightPlanner.Api.Features.Availability;
 using NightPlanner.Api.Features.Instruments;
@@ -79,6 +80,7 @@ app.MapAvailabilityEndpoints();
 app.MapReportsEndpoints();
 app.MapScheduleImportsEndpoints();
 app.MapWeatherUpdatesEndpoints();
+app.MapAuditEndpoints();
 
 await app.RunAsync();
 return 0;

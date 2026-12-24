@@ -53,7 +53,7 @@ internal static class CreateTooEndpoint
             return ProblemResults.ValidationFailed([new RequestError("targetId", ObservationBlockCodes.TargetNotFound, message)]);
         }
         IdempotentRequest? idempotent = IdempotentRequest.From(idempotencyKey, user, Describe(siteId, request));
-        TooOutcome outcome = await handler.HandleAsync(siteId, request, idempotent, cancellationToken);
+        TooOutcome outcome = await handler.HandleAsync(siteId, request, user.RequireUserId(), idempotent, cancellationToken);
         if(outcome.Created is null)
         {
             return ProblemResults.TooNotPlaceable(outcome.Rejections);

@@ -45,7 +45,7 @@ internal static class SubmitObservationBlocksEndpoint
         {
             return ProblemResults.DependencyCycle(cycle);
         }
-        SubmissionOutcome outcome = await handler.HandleAsync(programId, items, cancellationToken);
+        SubmissionOutcome outcome = await handler.HandleAsync(programId, items, user.RequireUserId(), cancellationToken);
         if(outcome.Errors.Count > 0)
         {
             return ProblemResults.ValidationFailed(outcome.Errors);

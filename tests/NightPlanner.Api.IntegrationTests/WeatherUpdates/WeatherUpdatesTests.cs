@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NightPlanner.Api.Features.Plans;
+using NightPlanner.Api.Features.Plans.Versions;
 using NightPlanner.Api.Features.WeatherUpdates;
 using NightPlanner.Api.Infrastructure.Errors;
 using NightPlanner.Api.Infrastructure.Observability;
+using NightPlanner.Api.Infrastructure.Paging;
 using NightPlanner.Api.Infrastructure.Security;
 using NightPlanner.Api.IntegrationTests.Fakes;
 using NightPlanner.Api.IntegrationTests.Infrastructure;
@@ -95,6 +97,32 @@ public sealed class WeatherUpdatesTests(PostgresContainer thisPostgres)
         };
         await factory.InitializeAsync();
         return factory;
+    }
+
+    [Test]
+    public async Task Update_CreatesVersionOfSystem_OnlyWhenPlanChanges(CancellationToken cancellationToken)
+    {
+        //Arrange
+        await using ApiFactory factory = await CreateFactoryAsync();
+        PlanScenario scenario = await PlanScenario.CreateAsync(factory, cancellationToken);
+        ObservationBlock moved = scenario.Block();
+        ObservationBlock kept = scenario.Block(maxCloudCover: 80m);
+        PlanResponse plan = await PublishAsync(factory, scenario, cancellationToken, moved, kept);
+        using HttpClient client = factory.CreateOperator();
+        using HttpClient planner = factory.CreateAuthenticatedClient();
+
+        //Act: 40 % is too much for the first block only, 41 % changes nothing more.
+        await client.SubmitCloudyHourAsync(scenario.SiteId, cancellationToken, cloudCover: 40m);
+        await factory.RunJobsAsync(cancellationToken);
+        await client.SubmitCloudyHourAsync(scenario.SiteId, cancellationToken, cloudCover: 41m);
+        await factory.RunJobsAsync(cancellationToken);
+        PageResponse<PlanVersionResponse> versions = await planner.ListVersionsAsync(plan.PlanId, cancellationToken);
+        bool isCurrent = await planner.IsLatestVersionCurrentAsync(scenario, plan.PlanId, cancellationToken);
+
+        //Assert
+        await Assert.That(versions.Total).IsEqualTo(2);
+        await Assert.That(versions.Items[0].Describe()).IsEqualTo($"2 Weather -: ~{moved.Id}@22:00>00:00 =1");
+        await Assert.That(isCurrent).IsTrue();
     }
 
     [Test]

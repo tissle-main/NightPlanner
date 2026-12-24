@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using NightPlanner.Api.Features.Audit;
+using NightPlanner.Api.Infrastructure;
 using NightPlanner.Api.Infrastructure.Errors;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.ObservationBlocks;
@@ -8,7 +10,11 @@ using NightPlanner.Planning.Dependencies;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.ChangeDependencies;
 
-internal sealed partial class ChangeDependenciesHandler(AppDbContext thisDb, ILogger<ChangeDependenciesHandler> thisLogger)
+internal sealed partial class ChangeDependenciesHandler(
+    AppDbContext thisDb,
+    TimeProvider thisTimeProvider,
+    ILogger<ChangeDependenciesHandler> thisLogger
+)
 {
     #region Static
     [LoggerMessage(Level = LogLevel.Information, Message = "Changed the dependencies of observation block {ObservationBlockId}")]
@@ -39,6 +45,7 @@ internal sealed partial class ChangeDependenciesHandler(AppDbContext thisDb, ILo
         int blockId,
         int programId,
         IReadOnlyList<RequestedDependency> requested,
+        string userId,
         CancellationToken cancellationToken
     )
     {
@@ -57,7 +64,13 @@ internal sealed partial class ChangeDependenciesHandler(AppDbContext thisDb, ILo
         {
             return new DependencyChangeOutcome([], cycle);
         }
+        IReadOnlyList<DependencyResponse> before = DependencyChange.Copy(block.Dependencies);
         block.ReplaceDependencies(requested.Select(d => new Predecessor(found[d.ObservationBlockId!.Value], d.LagMinutes)));
+        DateTimeOffset now = thisTimeProvider.GetUtcNow().ToWholeMinute();
+        thisDb.AuditEntries.Add(new AuditEntry(userId, AuditAction.DependencyChange, programId, blockId, now)
+        {
+            Details = new DependencyChange(before, DependencyChange.Copy(block.Dependencies)).ToDetails(),
+        });
         await thisDb.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         LogChanged(thisLogger, blockId);
