@@ -27,9 +27,11 @@ public static class ErrorCodes
     public const string ObCompletedBeforeStart = "ob_completed_before_start";
     public const string ObDurationInvalid = "ob_duration_invalid";
     public const string ObInvalidTransition = "ob_invalid_transition";
+    public const string ObIntervalNotPassed = "ob_interval_not_passed";
     public const string ObMaxCloudCoverInvalid = "ob_max_cloud_cover_invalid";
     public const string ObMaxSeeingInvalid = "ob_max_seeing_invalid";
     public const string ObNoCapableInstrument = "ob_no_capable_instrument";
+    public const string ObNotInSeries = "ob_not_in_series";
     public const string ObPredecessorIncomplete = "ob_predecessor_incomplete";
     public const string ObProgramMismatch = "ob_program_mismatch";
     public const string ObReturnReasonInvalid = "ob_return_reason_invalid";
@@ -47,6 +49,11 @@ public static class ErrorCodes
     public const string QuotaExceeded = "quota_exceeded";
     public const string QuotaMinutesInvalid = "quota_minutes_invalid";
     public const string QuotaNotReserved = "quota_not_reserved";
+    public const string SeriesAnchorInvalid = "series_anchor_invalid";
+    public const string SeriesAnchorTooEarly = "series_anchor_too_early";
+    public const string SeriesInstancesInvalid = "series_instances_invalid";
+    public const string SeriesPeriodInvalid = "series_period_invalid";
+    public const string SeriesToleranceInvalid = "series_tolerance_invalid";
     public const string SiteNameInvalid = "site_name_invalid";
     public const string SiteTimeZoneUnknown = "site_time_zone_unknown";
     public const string TargetDeclinationInvalid = "target_declination_invalid";

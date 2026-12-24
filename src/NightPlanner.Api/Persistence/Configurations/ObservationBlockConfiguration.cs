@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using NightPlanner.Domain.Common;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Programs;
+using NightPlanner.Domain.Series;
 using NightPlanner.Domain.Targets;
 
 namespace NightPlanner.Api.Persistence.Configurations;
@@ -36,6 +37,10 @@ internal sealed class ObservationBlockConfiguration : IEntityTypeConfiguration<O
                 name: "ck_observation_blocks_failed_attempts",
                 sql: FormattableString.Invariant($"failed_attempts BETWEEN 0 AND {ObservationBlock.MaxFailedAttempts}")
             );
+            table.HasCheckConstraint(
+                name: "ck_observation_blocks_series",
+                sql: "num_nulls(series_id, series_index, first_night, last_night) IN (0, 4) AND first_night <= last_night"
+            );
         });
         builder.HasKey(o => o.Id);
         builder.PrimitiveCollection(o => o.RequiredCapabilities).ElementType().HasMaxLength(Capabilities.NameMaxLength);
@@ -43,6 +48,8 @@ internal sealed class ObservationBlockConfiguration : IEntityTypeConfiguration<O
         builder.Property(o => o.LastReturnReason).HasConversion<string>().HasMaxLength(ColumnLengths.EnumName);
         builder.HasIndex(o => new { o.Status, o.ProgramId });
         builder.HasOne<ScienceProgram>().WithMany().HasForeignKey(o => o.ProgramId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(o => new { o.SeriesId, o.SeriesIndex }).IsUnique();
+        builder.HasOne<CadenceSeries>().WithMany().HasForeignKey(o => o.SeriesId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Target>().WithMany().HasForeignKey(o => o.TargetId).OnDelete(DeleteBehavior.Restrict);
         builder.OwnsMany(o => o.Dependencies, dependency =>
         {

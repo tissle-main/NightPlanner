@@ -9,4 +9,5 @@ public enum PlanVersionCause
     Withdrawal,
     Rollback,
     Failure,
+    SeriesExpiry,
 }

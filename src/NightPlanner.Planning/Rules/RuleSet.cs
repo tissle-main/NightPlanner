@@ -14,6 +14,7 @@ internal sealed class RuleSet(IReadOnlyList<IPlanningRule> rules)
             new NightBoundsRule(),
             new VisibilityRule(),
             new StartConstraintRule(),
+            new NightRangeRule(),
             new WeatherRule(),
             new DependencyRule(),
             new QuotaRule(),

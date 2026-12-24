@@ -9,8 +9,8 @@ namespace NightPlanner.DataGen.Tests;
 public sealed class ContentTests
 {
     [Test]
-    [Arguments(DataScale.Small, 1, 2, 4, 5, 60, 7)]
-    [Arguments(DataScale.Medium, 3, 8, 12, 60, 20_000, 270)]
+    [Arguments(DataScale.Small, 1, 2, 4, 5, 60, 7, 2)]
+    [Arguments(DataScale.Medium, 3, 8, 12, 60, 20_000, 270, 60)]
     public async Task Generate_HasSizesFromSpecification(
         DataScale scale,
         int sites,
@@ -18,7 +18,8 @@ public sealed class ContentTests
         int instruments,
         int programs,
         int blocks,
-        int nights
+        int nights,
+        int series
     )
     {
         //Act
@@ -29,8 +30,10 @@ public sealed class ContentTests
         await Assert.That(data.Telescopes.Count).IsEqualTo(telescopes);
         await Assert.That(data.Instruments.Count).IsEqualTo(instruments);
         await Assert.That(data.Programs.Count).IsEqualTo(programs);
-        await Assert.That(data.ObservationBlocks.Count).IsEqualTo(blocks);
+        await Assert.That(data.ObservationBlocks.Count(b => b.SeriesId is null)).IsEqualTo(blocks);
         await Assert.That(data.Nights.Count).IsEqualTo(nights);
+        await Assert.That(data.Series.Count).IsEqualTo(series);
+        await Assert.That(data.ObservationBlocks.Count(b => b.SeriesId is not null)).IsEqualTo(data.Series.Sum(s => s.InstanceCount));
     }
 
     [Test]

@@ -4,6 +4,7 @@ using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Plans;
 using NightPlanner.Domain.Programs;
+using NightPlanner.Domain.Series;
 using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Targets;
 using NightPlanner.Domain.Weather;
@@ -45,6 +46,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     {
         get => base.Set<ObservationBlock>();
     }
+    public DbSet<CadenceSeries> CadenceSeries
+    {
+        get => base.Set<CadenceSeries>();
+    }
     public DbSet<WeatherForecastHour> WeatherForecastHours
     {
         get => base.Set<WeatherForecastHour>();
@@ -72,6 +77,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     public DbSet<BackgroundJob> BackgroundJobs
     {
         get => base.Set<BackgroundJob>();
+    }
+    public DbSet<Notification> Notifications
+    {
+        get => base.Set<Notification>();
     }
     #endregion
 

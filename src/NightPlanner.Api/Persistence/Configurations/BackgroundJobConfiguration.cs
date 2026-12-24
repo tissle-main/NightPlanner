@@ -15,6 +15,10 @@ internal sealed class BackgroundJobConfiguration : IEntityTypeConfiguration<Back
                 name: "ck_background_jobs_attempts",
                 sql: FormattableString.Invariant($"attempts BETWEEN 0 AND {BackgroundJob.MaxAttempts}")
             );
+            table.HasCheckConstraint(
+                name: "ck_background_jobs_progress",
+                sql: FormattableString.Invariant($"progress BETWEEN 0 AND {BackgroundJob.MaxProgress}")
+            );
         });
         builder.HasKey(j => j.Id);
         builder.Property(j => j.Id).ValueGeneratedNever();

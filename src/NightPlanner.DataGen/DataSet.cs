@@ -2,6 +2,7 @@ using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Plans;
 using NightPlanner.Domain.Programs;
+using NightPlanner.Domain.Series;
 using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Targets;
 using NightPlanner.Domain.Weather;
@@ -17,6 +18,7 @@ public sealed record DataSet(
     IReadOnlyList<Night> Nights,
     IReadOnlyList<VisibilityWindow> VisibilityWindows,
     IReadOnlyList<WeatherForecastHour> WeatherForecastHours,
+    IReadOnlyList<CadenceSeries> Series,
     IReadOnlyList<ObservationBlock> ObservationBlocks,
     IReadOnlyList<NightPlan> Plans,
     IReadOnlyList<PlanVersion> PlanVersions

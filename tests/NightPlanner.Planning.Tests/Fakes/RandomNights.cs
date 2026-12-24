@@ -1,5 +1,6 @@
 using CsCheck;
 using NightPlanner.Domain.Common;
+using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.Programs;
 using NightPlanner.Domain.Targets;
 using NightPlanner.Domain.Weather;
@@ -116,18 +117,33 @@ internal static class RandomNights
             gen4: Gen.Int[0, 2],
             gen5: Gen.Int[20, 60],
             gen6: Gen.Int[0, 600],
-            gen7: Dependencies(id)
+            gen7: Dependencies(id),
+            gen8: Gen.Int[-1, 9]
         ).Select(
-            selector: PlanningBlock(int duration, int program, int target, int capability, int cloud, int start, PlanningDependency[] predecessors) =>
+            selector: PlanningBlock(
+                int duration,
+                int program,
+                int target,
+                int capability,
+                int cloud,
+                int start,
+                PlanningDependency[] predecessors,
+                int nights
+            ) =>
             {
                 string required = capability == 0 ? "spectroscopy" : "imaging";
                 PlanningBlock block = Nights.Block(id, duration * 5, program, required, target, predecessors);
                 bool timeCritical = start <= 200;
+
+                //Every tenth block is an instance of a series whose nights begin a day before, on or a day after this one.
+                DateOnly first = new DateOnly(2026, 3, 14).AddDays(nights);
+                DateOnly last = first.AddDays(1);
                 return block with
                 {
                     MaxCloudCover = cloud,
                     EarliestStart = timeCritical ? Nights.At(start) : null,
                     LatestStart = timeCritical ? Nights.At(start + 30) : null,
+                    Nights = nights <= 1 ? new NightRange(first, last) : null,
                 };
             }
         );

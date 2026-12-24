@@ -8,4 +8,5 @@ public enum ReturnReason
     Removed,
     Failed,
     RolledBack,
+    Expired,
 }

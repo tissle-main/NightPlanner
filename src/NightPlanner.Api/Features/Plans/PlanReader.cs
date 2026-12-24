@@ -18,13 +18,19 @@ internal sealed class PlanReader(AppDbContext thisDb)
             inner: thisDb.Programs,
             outerKeySelector: o => o.ProgramId,
             innerKeySelector: p => (int?)p.Id,
-            resultSelector: static (o, p) => new { p.Category, o.EarliestStart, o.SubmittedAt, o.DurationMinutes }
+            resultSelector: static (o, p) => new
+            {
+                p.Category,
+                TimeCritical = o.EarliestStart != null || o.SeriesId != null,
+                o.SubmittedAt,
+                o.DurationMinutes,
+            }
         );
         var blocks = await query.ToListAsync(cancellationToken);
         return ObservationScore.PlanValue(blocks.Select(b =>
         {
             DateOnly submittedOn = Night.DateOf(site, b.SubmittedAt);
-            return (ObservationScore.Of(b.Category, b.EarliestStart is not null, submittedOn, night.Date), b.DurationMinutes);
+            return (ObservationScore.Of(b.Category, b.TimeCritical, submittedOn, night.Date), b.DurationMinutes);
         }));
     }
     private async Task<HashSet<int>> FindTargetsOfOpportunityAsync(NightPlan plan, CancellationToken cancellationToken)

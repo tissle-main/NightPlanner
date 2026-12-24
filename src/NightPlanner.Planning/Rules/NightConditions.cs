@@ -26,6 +26,15 @@ internal sealed class NightConditions(PlanningSnapshot snapshot)
         }
     ).OrderBy(s => s.TelescopeId).ThenBy(s => s.InstrumentId).ToList();
 
+    private int BaseScoreOf(PlanningBlock block)
+    {
+        //A target of opportunity does not count towards the value of the plan.
+        if(block.ProgramId is not int programId)
+        {
+            return 0;
+        }
+        return ObservationScore.Of(Program(programId).Category, block.IsTimeCritical, block.SubmittedOn, Snapshot.NightDate);
+    }
     public int MinuteOf(DateTimeOffset time)
     {
         //Minutes from the start of the night. A moment inside a minute counts as the next one: nothing can start in the past.
@@ -67,12 +76,8 @@ internal sealed class NightConditions(PlanningSnapshot snapshot)
     }
     public int ScoreOf(PlanningBlock block)
     {
-        //A target of opportunity does not count towards the value of the plan.
-        if(block.ProgramId is not int programId)
-        {
-            return 0;
-        }
-        return ObservationScore.Of(Program(programId).Category, block.EarliestStart is not null, block.SubmittedOn, Snapshot.NightDate);
+        //The bonus only changes which blocks are preferred; the value of the plan is counted without it.
+        return BaseScoreOf(block) + (block.ProgramId is int programId ? Program(programId).FairnessBonus : 0);
     }
     public int ValueOf(PlanningBlock block)
     {
@@ -81,7 +86,7 @@ internal sealed class NightConditions(PlanningSnapshot snapshot)
     }
     public decimal PlanValueOf(IEnumerable<PlannedAssignment> assignments)
     {
-        return ObservationScore.PlanValue(assignments.Select(a => (ScoreOf(a.Block), a.Block.DurationMinutes)));
+        return ObservationScore.PlanValue(assignments.Select(a => (BaseScoreOf(a.Block), a.Block.DurationMinutes)));
     }
     public DraftAssignment ToDraft(PlannedAssignment assignment)
     {

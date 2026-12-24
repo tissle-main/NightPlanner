@@ -8,6 +8,7 @@ internal sealed class BackgroundJob(Guid id, string type, string partitionKey, s
     public const int TraceParentMaxLength = 64;
     public const int ErrorCodeMaxLength = 64;
     public const int MaxAttempts = 5;
+    public const int MaxProgress = 100;
     #endregion
 
     #region Instance
@@ -20,6 +21,8 @@ internal sealed class BackgroundJob(Guid id, string type, string partitionKey, s
     public DateTimeOffset CreatedAt { get; private set; } = createdAt;
     public JobStatus Status { get; private set; } = JobStatus.Queued;
     public int Attempts { get; private set; }
+    public int Progress { get; private set; }
+    public DateTimeOffset? CancelRequestedAt { get; private set; }
     public DateTimeOffset? StartedAt { get; private set; }
     public DateTimeOffset? RetryAt { get; private set; }
     public DateTimeOffset? FinishedAt { get; private set; }
@@ -53,7 +56,25 @@ internal sealed class BackgroundJob(Guid id, string type, string partitionKey, s
         Status = JobStatus.Running;
         StartedAt = startedAt;
         RetryAt = null;
+        Progress = 0;
         Attempts++;
+    }
+    public void RequestCancel(DateTimeOffset now)
+    {
+        //A running job is stopped by its own worker, which looks at the request between the steps of the job.
+        RequireStatus("cancel", JobStatus.Queued, JobStatus.Running);
+        CancelRequestedAt ??= now;
+        if(Status == JobStatus.Queued)
+        {
+            Cancel(now);
+        }
+    }
+    public void Cancel(DateTimeOffset finishedAt)
+    {
+        RequireStatus("cancel", JobStatus.Queued, JobStatus.Running);
+        Status = JobStatus.Cancelled;
+        RetryAt = null;
+        FinishedAt = finishedAt;
     }
     public void Requeue(DateTimeOffset retryAt)
     {
@@ -65,6 +86,7 @@ internal sealed class BackgroundJob(Guid id, string type, string partitionKey, s
     {
         RequireStatus("complete", JobStatus.Running);
         Status = JobStatus.Completed;
+        Progress = MaxProgress;
         Result = result;
         FinishedAt = finishedAt;
     }

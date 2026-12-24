@@ -14,6 +14,8 @@ internal static class PlansFeature
 {
     public static IServiceCollection AddPlans(this IServiceCollection services)
     {
+        services.AddScoped<PublishedBlocks>();
+        services.AddScoped<NightCalendar>();
         services.AddSingleton<PlanningMetrics>();
         services.AddScoped<PlanningSnapshotLoader>();
         services.AddScoped<PlanReader>();

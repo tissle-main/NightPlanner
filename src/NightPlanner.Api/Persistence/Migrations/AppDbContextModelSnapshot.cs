@@ -33,6 +33,10 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
 
+                    b.Property<DateTimeOffset?>("CancelRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancel_requested_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -60,6 +64,10 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("payload");
+
+                    b.Property<int>("Progress")
+                        .HasColumnType("integer")
+                        .HasColumnName("progress");
 
                     b.Property<string>("Result")
                         .HasColumnType("jsonb")
@@ -108,6 +116,8 @@ namespace NightPlanner.Api.Persistence.Migrations
                     b.ToTable("background_jobs", null, t =>
                         {
                             t.HasCheckConstraint("ck_background_jobs_attempts", "attempts BETWEEN 0 AND 5");
+
+                            t.HasCheckConstraint("ck_background_jobs_progress", "progress BETWEEN 0 AND 100");
                         });
                 });
 
@@ -205,6 +215,60 @@ namespace NightPlanner.Api.Persistence.Migrations
                     b.ToTable("idempotency_records", (string)null);
                 });
 
+            modelBuilder.Entity("NightPlanner.Api.Persistence.Notification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("message");
+
+                    b.Property<int>("ProgramId")
+                        .HasColumnType("integer")
+                        .HasColumnName("program_id");
+
+                    b.Property<string>("RecipientId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("recipient_id");
+
+                    b.Property<int>("SeriesId")
+                        .HasColumnType("integer")
+                        .HasColumnName("series_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notifications");
+
+                    b.HasIndex("ProgramId")
+                        .HasDatabaseName("ix_notifications_program_id");
+
+                    b.HasIndex("SeriesId")
+                        .HasDatabaseName("ix_notifications_series_id");
+
+                    b.HasIndex("RecipientId", "Id")
+                        .HasDatabaseName("ix_notifications_recipient_id_id");
+
+                    b.ToTable("notifications", (string)null);
+                });
+
             modelBuilder.Entity("NightPlanner.Api.Persistence.UnscheduledPlanBlock", b =>
                 {
                     b.Property<Guid>("PlanId")
@@ -293,6 +357,14 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("failed_attempts");
 
+                    b.Property<DateOnly?>("FirstNight")
+                        .HasColumnType("date")
+                        .HasColumnName("first_night");
+
+                    b.Property<DateOnly?>("LastNight")
+                        .HasColumnType("date")
+                        .HasColumnName("last_night");
+
                     b.Property<string>("LastReturnReason")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
@@ -318,6 +390,14 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("character varying(64)[]")
                         .HasColumnName("required_capabilities");
+
+                    b.Property<int?>("SeriesId")
+                        .HasColumnType("integer")
+                        .HasColumnName("series_id");
+
+                    b.Property<int?>("SeriesIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("series_index");
 
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
@@ -346,6 +426,10 @@ namespace NightPlanner.Api.Persistence.Migrations
                     b.HasIndex("TargetId")
                         .HasDatabaseName("ix_observation_blocks_target_id");
 
+                    b.HasIndex("SeriesId", "SeriesIndex")
+                        .IsUnique()
+                        .HasDatabaseName("ix_observation_blocks_series_id_series_index");
+
                     b.HasIndex("Status", "ProgramId")
                         .HasDatabaseName("ix_observation_blocks_status_program_id");
 
@@ -360,6 +444,8 @@ namespace NightPlanner.Api.Persistence.Migrations
                             t.HasCheckConstraint("ck_observation_blocks_max_seeing", "max_seeing > 0");
 
                             t.HasCheckConstraint("ck_observation_blocks_owner", "program_id IS NOT NULL OR earliest_start IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_observation_blocks_series", "num_nulls(series_id, series_index, first_night, last_night) IN (0, 4) AND first_night <= last_night");
 
                             t.HasCheckConstraint("ck_observation_blocks_start_window", "(earliest_start IS NULL) = (latest_start IS NULL) AND earliest_start <= latest_start");
                         });
@@ -510,6 +596,57 @@ namespace NightPlanner.Api.Persistence.Migrations
                             t.HasCheckConstraint("ck_programs_minutes", "allocated_minutes >= 0 AND used_minutes >= 0 AND reserved_minutes >= 0");
 
                             t.HasCheckConstraint("ck_programs_quota", "used_minutes + reserved_minutes <= allocated_minutes");
+                        });
+                });
+
+            modelBuilder.Entity("NightPlanner.Domain.Series.CadenceSeries", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("AnchorNight")
+                        .HasColumnType("date")
+                        .HasColumnName("anchor_night");
+
+                    b.Property<int>("InstanceCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("instance_count");
+
+                    b.Property<int>("PeriodNights")
+                        .HasColumnType("integer")
+                        .HasColumnName("period_nights");
+
+                    b.Property<int>("ProgramId")
+                        .HasColumnType("integer")
+                        .HasColumnName("program_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("ToleranceNights")
+                        .HasColumnType("integer")
+                        .HasColumnName("tolerance_nights");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cadence_series");
+
+                    b.HasIndex("ProgramId")
+                        .HasDatabaseName("ix_cadence_series_program_id");
+
+                    b.ToTable("cadence_series", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cadence_series_instances", "instance_count BETWEEN 2 AND 20");
+
+                            t.HasCheckConstraint("ck_cadence_series_period", "period_nights BETWEEN 1 AND 30");
+
+                            t.HasCheckConstraint("ck_cadence_series_tolerance", "tolerance_nights >= 0 AND 2 * tolerance_nights < period_nights");
                         });
                 });
 
@@ -788,6 +925,23 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .HasConstraintName("fk_audit_entries_programs_program_id");
                 });
 
+            modelBuilder.Entity("NightPlanner.Api.Persistence.Notification", b =>
+                {
+                    b.HasOne("NightPlanner.Domain.Programs.ScienceProgram", null)
+                        .WithMany()
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notifications_programs_program_id");
+
+                    b.HasOne("NightPlanner.Domain.Series.CadenceSeries", null)
+                        .WithMany()
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notifications_cadence_series_series_id");
+                });
+
             modelBuilder.Entity("NightPlanner.Api.Persistence.UnscheduledPlanBlock", b =>
                 {
                     b.HasOne("NightPlanner.Domain.ObservationBlocks.ObservationBlock", null)
@@ -868,6 +1022,12 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .HasForeignKey("ProgramId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_observation_blocks_programs_program_id");
+
+                    b.HasOne("NightPlanner.Domain.Series.CadenceSeries", null)
+                        .WithMany()
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_observation_blocks_cadence_series_series_id");
 
                     b.HasOne("NightPlanner.Domain.Targets.Target", null)
                         .WithMany()
@@ -1093,6 +1253,16 @@ namespace NightPlanner.Api.Persistence.Migrations
                         });
 
                     b.Navigation("Assignments");
+                });
+
+            modelBuilder.Entity("NightPlanner.Domain.Series.CadenceSeries", b =>
+                {
+                    b.HasOne("NightPlanner.Domain.Programs.ScienceProgram", null)
+                        .WithMany()
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cadence_series_programs_program_id");
                 });
 
             modelBuilder.Entity("NightPlanner.Domain.Sites.Instrument", b =>

@@ -10,7 +10,8 @@ internal static class OpportunityOracle
     private static int ScoreMinutesOf(PlanningSnapshot snapshot, PlanningBlock block)
     {
         PlanningProgram program = snapshot.Programs.Single(p => p.Id == block.ProgramId);
-        int score = ObservationScore.Of(program.Category, block.EarliestStart is not null, block.SubmittedOn, snapshot.NightDate);
+        bool timeCritical = block.EarliestStart is not null || block.Nights is not null;
+        int score = ObservationScore.Of(program.Category, timeCritical, block.SubmittedOn, snapshot.NightDate);
 
         //Whole numbers: hours of single blocks are rounded, and their sum could differ from the value of all of them.
         return score * block.DurationMinutes;

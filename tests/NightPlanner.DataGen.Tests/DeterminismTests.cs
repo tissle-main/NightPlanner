@@ -34,6 +34,6 @@ public sealed class DeterminismTests
         string hash = DataSetHash.Of(DataSets.Small);
 
         //Assert
-        await Assert.That(hash).IsEqualTo("986eeaa19be7e0c9d243345d78e1454a0d8ace5caec481c239333a27f99d9b2a");
+        await Assert.That(hash).IsEqualTo("084583a4a3a1ab460175d52ac66010f74b00d675bb8515a3fa256afd67eb4962");
     }
 }

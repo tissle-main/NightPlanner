@@ -5,6 +5,7 @@ using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Plans;
 using NightPlanner.Domain.Programs;
+using NightPlanner.Domain.Series;
 using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Targets;
 using NightPlanner.Domain.Weather;
@@ -50,6 +51,10 @@ internal static class DataSetHash
         {
             Add($"weather|{w.SiteId}|{w.Start:O}|{w.CloudCover}|{w.Seeing}|{w.Humidity}|{w.WindSpeed}");
         }
+        foreach(CadenceSeries s in data.Series)
+        {
+            Add($"series|{s.Id}|{s.ProgramId}|{s.InstanceCount}|{s.PeriodNights}|{s.ToleranceNights}|{s.AnchorNight:O}|{s.Status}");
+        }
         foreach(ObservationBlock o in data.ObservationBlocks)
         {
             string capabilities = string.Join(',', o.RequiredCapabilities);
@@ -57,6 +62,10 @@ internal static class DataSetHash
             string progress = FormattableString.Invariant($"{o.SubmittedAt:O}|{o.Status}|{o.StartedAt:O}|{o.CompletedAt:O}");
             string dependencies = string.Join(',', o.Dependencies.Select(d => $"{d.PredecessorId}:{d.LagMinutes}"));
             Add($"block|{o.Id}|{o.ProgramId}|{o.TargetId}|{o.DurationMinutes}|{capabilities}|{limits}|{progress}|{dependencies}");
+            if(o.SeriesId is not null)
+            {
+                Add($"instance|{o.Id}|{o.SeriesId}|{o.SeriesIndex}|{o.FirstNight:O}|{o.LastNight:O}");
+            }
         }
         foreach(NightPlan plan in data.Plans)
         {

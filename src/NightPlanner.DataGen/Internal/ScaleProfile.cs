@@ -8,6 +8,7 @@ internal sealed record ScaleProfile(
     int Programs,
     int PrincipalInvestigators,
     int ObservationBlocks,
+    int Series,
     int Nights,
     int PastNights,
     int PublishedPlanNights
@@ -33,6 +34,7 @@ internal sealed record ScaleProfile(
                 Programs: 5,
                 PrincipalInvestigators: 3,
                 ObservationBlocks: 60,
+                Series: 2,
                 Nights: 7,
                 PastNights: 0,
                 PublishedPlanNights: 0
@@ -45,6 +47,7 @@ internal sealed record ScaleProfile(
                 Programs: 60,
                 PrincipalInvestigators: 20,
                 ObservationBlocks: 20_000,
+                Series: 60,
                 Nights: 90,
                 PastNights: 11,
                 PublishedPlanNights: 30
