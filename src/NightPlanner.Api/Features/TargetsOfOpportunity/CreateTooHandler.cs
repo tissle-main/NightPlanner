@@ -119,6 +119,7 @@ internal sealed partial class CreateTooHandler(
     public async Task<TooOutcome> HandleAsync(
         int siteId,
         CreateTooRequest request,
+        string userId,
         IdempotentRequest? idempotent,
         CancellationToken cancellationToken
     )
@@ -161,12 +162,17 @@ internal sealed partial class CreateTooHandler(
         }
 
         OpenedPlan opened = plans.Single(p => p.Night.Date == placement.NightDate);
+        IReadOnlyList<PlanVersionAssignment> previous = opened.Plan.CopyAssignments();
         Displace(placement.Displaced, opened);
         block.Schedule(program: null);
         thisDb.ObservationBlocks.Add(block);
         await thisDb.SaveChangesAsync(cancellationToken);
         DraftAssignment place = placement.Assignment;
         opened.Plan.Assign(block.Id, place.TelescopeId, place.InstrumentId, place.Start, place.End);
+        if(opened.Plan.RecordChange(previous, PlanVersionCause.Opportunity, userId, now.ToWholeMinute()) is PlanVersion version)
+        {
+            thisDb.PlanVersions.Add(version);
+        }
         await thisDb.SaveChangesAsync(cancellationToken);
 
         TooResponse response = placement.ToResponse(block.Id, opened.Plan.Id, siteId);

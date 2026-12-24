@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NightPlanner.Api.Features.Plans;
+using NightPlanner.Api.Features.TargetsOfOpportunity;
 using NightPlanner.Api.IntegrationTests.Infrastructure;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.Nights;
@@ -129,6 +130,23 @@ internal sealed record PlanScenario(
         response.EnsureSuccessStatusCode();
         PlanResponse? plan = await response.Content.ReadFromJsonAsync<PlanResponse>(cancellationToken);
         return plan ?? throw new InvalidOperationException("The draft is empty.");
+    }
+    public async Task<TooResponse> CreateTooAsync(HttpClient client, int windowStart, int deadline, CancellationToken cancellationToken)
+    {
+        CreateTooRequest request = new(
+            TargetId: TargetId,
+            DurationMinutes: 60,
+            RequiredCapabilities: [Capability],
+            MaxCloudCover: 30m,
+            MaxSeeing: 1.2m,
+            WindowStart: Dusk.AddMinutes(windowStart),
+            Deadline: Dusk.AddMinutes(deadline)
+        );
+        Uri uri = new(FormattableString.Invariant($"/api/sites/{SiteId}/too"), UriKind.Relative);
+        using HttpResponseMessage response = await client.PostAsJsonAsync(uri, request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        TooResponse? created = await response.Content.ReadFromJsonAsync<TooResponse>(cancellationToken);
+        return created ?? throw new InvalidOperationException("The target of opportunity is empty.");
     }
     public async Task<int> ReservedMinutesAsync(ApiFactory factory, CancellationToken cancellationToken)
     {

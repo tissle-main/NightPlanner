@@ -88,6 +88,7 @@ internal sealed class PlanReader(AppDbContext thisDb)
             Night: night.Date,
             Status: plan.Status.ToString(),
             Strategy: plan.Strategy,
+            Version: plan.LastVersion == 0 ? null : plan.LastVersion,
             PublishedAt: plan.PublishedAt,
             PlanValue: decimal.Round(await CalculateValueAsync(plan, night, cancellationToken), 2),
             Assignments: ordered.Select(

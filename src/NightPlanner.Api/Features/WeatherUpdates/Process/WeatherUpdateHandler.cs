@@ -2,10 +2,12 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using NightPlanner.Api.Features.Plans;
+using NightPlanner.Api.Infrastructure;
 using NightPlanner.Api.Jobs;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
+using NightPlanner.Domain.Plans;
 using NightPlanner.Domain.Programs;
 using NightPlanner.Domain.Weather;
 using NightPlanner.Planning;
@@ -110,10 +112,7 @@ internal sealed partial class WeatherUpdateHandler(
             opened.Plan.Assign(block.Id, assignment.TelescopeId, assignment.InstrumentId, assignment.Start, assignment.End);
         }
         await thisDb.SaveChangesAsync(cancellationToken);
-        IQueryable<UnscheduledPlanBlock> listed = thisDb.UnscheduledPlanBlocks.Where(
-            u => u.PlanId == opened.Plan.Id && ids.Contains(u.ObservationBlockId)
-        );
-        await listed.ExecuteDeleteAsync(cancellationToken);
+        await thisDb.RemoveUnscheduledAsync(opened.Plan.Id, ids, cancellationToken);
     }
     private async Task<NightRefill> FillAsync(
         OpenedPlan opened,
@@ -141,6 +140,7 @@ internal sealed partial class WeatherUpdateHandler(
         DateTimeOffset now = thisTimeProvider.GetUtcNow();
 
         //All nights are cleared before the first one is filled, so that a block removed from a later night can take an earlier one.
+        List<IReadOnlyList<PlanVersionAssignment>> previous = plans.Select(p => p.Plan.CopyAssignments()).ToList();
         List<NightRemoval> removals = [];
         foreach(OpenedPlan opened in plans)
         {
@@ -148,10 +148,14 @@ internal sealed partial class WeatherUpdateHandler(
         }
         int[] removedIds = removals.SelectMany(r => r.Removed).Select(r => r.Assignment.BlockId).ToArray();
         List<ReplannedNight> replanned = [];
-        foreach((OpenedPlan opened, NightRemoval removal) in plans.Zip(removals))
+        foreach((OpenedPlan opened, NightRemoval removal, IReadOnlyList<PlanVersionAssignment> before) in plans.Zip(removals, previous))
         {
             int unchanged = opened.Plan.Assignments.Count;
             NightRefill refill = await FillAsync(opened, removedIds, now, cancellationToken);
+            if(opened.Plan.RecordChange(before, PlanVersionCause.Weather, authorId: null, now.ToWholeMinute()) is PlanVersion version)
+            {
+                thisDb.PlanVersions.Add(version);
+            }
             replanned.Add(new ReplannedNight(opened, removal, refill, unchanged));
         }
         return replanned;

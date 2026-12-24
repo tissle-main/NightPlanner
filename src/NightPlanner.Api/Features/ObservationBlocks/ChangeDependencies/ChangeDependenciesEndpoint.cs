@@ -37,7 +37,13 @@ internal static class ChangeDependenciesEndpoint
         {
             return ProblemResults.ValidationFailed(RequestErrors.From(validation));
         }
-        DependencyChangeOutcome outcome = await handler.HandleAsync(id, programId, request.Dependencies!, cancellationToken);
+        DependencyChangeOutcome outcome = await handler.HandleAsync(
+            blockId: id,
+            programId: programId,
+            requested: request.Dependencies!,
+            userId: user.RequireUserId(),
+            cancellationToken: cancellationToken
+        );
         if(outcome.Errors.Count > 0)
         {
             return ProblemResults.ValidationFailed(outcome.Errors);

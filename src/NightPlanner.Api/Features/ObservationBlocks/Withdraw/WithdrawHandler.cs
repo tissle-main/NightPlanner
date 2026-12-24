@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using NightPlanner.Api.Infrastructure;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Plans;
@@ -8,7 +9,7 @@ using NightPlanner.Planning.Dependencies;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.Withdraw;
 
-internal sealed partial class WithdrawHandler(AppDbContext thisDb, ILogger<WithdrawHandler> thisLogger)
+internal sealed partial class WithdrawHandler(AppDbContext thisDb, TimeProvider thisTimeProvider, ILogger<WithdrawHandler> thisLogger)
 {
     #region Static
     [LoggerMessage(
@@ -44,7 +45,13 @@ internal sealed partial class WithdrawHandler(AppDbContext thisDb, ILogger<Withd
     {
         return thisDb.NightPlans.Where(p => p.Status == NightPlanStatus.Published && p.Assignments.Any(a => blockIds.Contains(a.ObservationBlockId)));
     }
-    private async Task<WithdrawalResponse> WithdrawAsync(int blockId, int programId, int[] cascadeIds, CancellationToken cancellationToken)
+    private async Task<WithdrawalResponse> WithdrawAsync(
+        int blockId,
+        int programId,
+        int[] cascadeIds,
+        string userId,
+        CancellationToken cancellationToken
+    )
     {
         ScienceProgram program = await thisDb.Programs.SingleAsync(p => p.Id == programId, cancellationToken);
         List<ObservationBlock> blocks = await thisDb.ObservationBlocks.Where(o => cascadeIds.Contains(o.Id)).ToListAsync(cancellationToken);
@@ -53,10 +60,23 @@ internal sealed partial class WithdrawHandler(AppDbContext thisDb, ILogger<Withd
         Withdrawal withdrawal = WithdrawalCascade.Apply(blocks.Single(b => b.Id == blockId), blocks.Where(b => b.Id != blockId), program);
         int[] cancelledIds = withdrawal.Cancelled.Select(b => b.Id).Order().ToArray();
         HashSet<int> goneIds = [blockId, ..cancelledIds];
+        DateTimeOffset now = thisTimeProvider.GetUtcNow().ToWholeMinute();
         foreach(NightPlan plan in plans)
         {
+            IReadOnlyList<PlanVersionAssignment> previous = plan.CopyAssignments();
             Unassign(plan, goneIds);
+            if(plan.RecordChange(previous, PlanVersionCause.Withdrawal, userId, now) is PlanVersion version)
+            {
+                thisDb.PlanVersions.Add(version);
+            }
         }
+        thisDb.AuditEntries.Add(new AuditEntry(userId, AuditAction.Withdrawal, programId, blockId, now));
+        thisDb.AuditEntries.AddRange(cancelledIds.Select(
+            id => new AuditEntry(userId, AuditAction.Cancellation, programId, id, now)
+            {
+                CauseBlockId = blockId,
+            }
+        ));
         await thisDb.SaveChangesAsync(cancellationToken);
         return new WithdrawalResponse(blockId, cancelledIds, Released());
 
@@ -65,7 +85,7 @@ internal sealed partial class WithdrawHandler(AppDbContext thisDb, ILogger<Withd
             return withdrawal.ReleasedMinutes == 0 ? [] : [new ReleasedMinutesResponse(programId, withdrawal.ReleasedMinutes)];
         }
     }
-    public async Task<WithdrawalResponse> HandleAsync(int blockId, int programId, CancellationToken cancellationToken)
+    public async Task<WithdrawalResponse> HandleAsync(int blockId, int programId, string userId, CancellationToken cancellationToken)
     {
         //Nights have to be locked before programs, as everywhere, but only the graph under the lock of the program tells which nights.
         //So the nights found in one attempt are locked first in the next one. The set only grows, so the attempts end.
@@ -83,7 +103,7 @@ internal sealed partial class WithdrawHandler(AppDbContext thisDb, ILogger<Withd
                 lockedNightIds = [..lockedNightIds, ..missing];
                 continue;
             }
-            WithdrawalResponse response = await WithdrawAsync(blockId, programId, cascadeIds, cancellationToken);
+            WithdrawalResponse response = await WithdrawAsync(blockId, programId, cascadeIds, userId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             int released = response.ReleasedMinutes.Sum(r => r.Minutes);
             LogWithdrawn(thisLogger, blockId, programId, response.Cancelled.Count, released);

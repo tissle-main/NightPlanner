@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using NightPlanner.Api.Features.ObservationBlocks;
+using NightPlanner.Api.Infrastructure;
 using NightPlanner.Api.Infrastructure.Errors;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.ObservationBlocks;
@@ -78,7 +78,12 @@ internal sealed partial class ChangeAssignmentsHandler(
     #endregion
 
     #region Instance
-    public async Task<PlanChangeOutcome> HandleAsync(Guid planId, ChangeAssignmentsRequest request, CancellationToken cancellationToken)
+    public async Task<PlanChangeOutcome> HandleAsync(
+        Guid planId,
+        ChangeAssignmentsRequest request,
+        string userId,
+        CancellationToken cancellationToken
+    )
     {
         IReadOnlyList<AddedAssignment> added = request.Add ?? [];
         IReadOnlyList<MovedAssignment> moved = request.Move ?? [];
@@ -103,6 +108,7 @@ internal sealed partial class ChangeAssignmentsHandler(
         //The snapshot is read before anything is saved, so it describes the state without the change.
         PlanningSnapshot snapshot = await thisLoader.LoadBlocksAsync(opened.Site, opened.Night, opened.Blocks.Keys.ToArray(), now, cancellationToken);
         IReadOnlyList<DraftAssignment> before = opened.Plan.ToChecked();
+        IReadOnlyList<PlanVersionAssignment> previous = opened.Plan.CopyAssignments();
         foreach(int blockId in removed)
         {
             Remove(blockId, opened);
@@ -128,11 +134,12 @@ internal sealed partial class ChangeAssignmentsHandler(
             ObservationBlock block = opened.Blocks[blockId];
             block.Schedule(opened.ProgramOf(block));
         }
+        if(opened.Plan.RecordChange(previous, PlanVersionCause.ManualChange, userId, now.ToWholeMinute()) is PlanVersion version)
+        {
+            thisDb.PlanVersions.Add(version);
+        }
         await thisDb.SaveChangesAsync(cancellationToken);
-        IQueryable<UnscheduledPlanBlock> listed = thisDb.UnscheduledPlanBlocks.Where(
-            u => u.PlanId == planId && addedIds.Contains(u.ObservationBlockId)
-        );
-        await listed.ExecuteDeleteAsync(cancellationToken);
+        await thisDb.RemoveUnscheduledAsync(planId, addedIds, cancellationToken);
         PlanResponse? response = await thisReader.ReadAsync(planId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         LogChanged(thisLogger, planId, added.Count, moved.Count, removed.Count);

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -11,6 +12,7 @@ internal static class ChangeAssignmentsEndpoint
     private static async Task<Results<Ok<PlanResponse>, ProblemHttpResult>> ChangeAsync(
         Guid planId,
         ChangeAssignmentsRequest request,
+        ClaimsPrincipal user,
         IValidator<ChangeAssignmentsRequest> validator,
         ChangeAssignmentsHandler handler,
         CancellationToken cancellationToken
@@ -21,7 +23,7 @@ internal static class ChangeAssignmentsEndpoint
         {
             return ProblemResults.ValidationFailed(RequestErrors.From(validation));
         }
-        PlanChangeOutcome outcome = await handler.HandleAsync(planId, request, cancellationToken);
+        PlanChangeOutcome outcome = await handler.HandleAsync(planId, request, user.RequireUserId(), cancellationToken);
         return outcome.ToResult(planId);
     }
 

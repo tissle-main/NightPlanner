@@ -23,6 +23,7 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt, string? str
     public string? Strategy { get; private set; } = RequireStrategy(strategy);
     public DateTimeOffset? PublishedAt { get; private set; }
     public DateTimeOffset? ClosedAt { get; private set; }
+    public int LastVersion { get; private set; }
     public IReadOnlyList<Assignment> Assignments
     {
         get => this.assignments;
@@ -34,6 +35,11 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt, string? str
         {
             throw new DomainException(ErrorCodes.PlanInvalidTransition, $"Cannot {action} plan {Id} in status {Status}.", DomainErrorKind.Conflict);
         }
+    }
+    private PlanVersion CreateVersion(PlanVersionCause cause, string? authorId, DateTimeOffset createdAt, int? restoredNumber = null)
+    {
+        LastVersion++;
+        return PlanVersion.Of(this, cause, authorId, createdAt, restoredNumber);
     }
     private void RequireOpen()
     {
@@ -85,11 +91,36 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt, string? str
         RequireOpen();
         RequireStatus("change", NightPlanStatus.Published);
     }
-    public void Publish(DateTimeOffset publishedAt)
+    public IReadOnlyList<PlanVersionAssignment> CopyAssignments()
+    {
+        IEnumerable<PlanVersionAssignment> copies = this.assignments.Select(
+            a => new PlanVersionAssignment(a.ObservationBlockId, a.TelescopeId, a.InstrumentId, a.Start, a.End)
+        );
+        return copies.OrderBy(a => a.ObservationBlockId).ToList();
+    }
+    public PlanVersion Publish(DateTimeOffset publishedAt, string? authorId = null)
     {
         RequireStatus("publish", NightPlanStatus.Draft);
         PublishedAt = Guard.UtcMinute(publishedAt, nameof(publishedAt));
         Status = NightPlanStatus.Published;
+        return CreateVersion(PlanVersionCause.Publication, authorId, publishedAt);
+    }
+    public PlanVersion? RecordChange(
+        IReadOnlyList<PlanVersionAssignment> before,
+        PlanVersionCause cause,
+        string? authorId,
+        DateTimeOffset changedAt
+    )
+    {
+        RequirePublished();
+        PlanDiff diff = PlanDiff.Between(before, CopyAssignments());
+        return diff.IsEmpty ? null : CreateVersion(cause, authorId, changedAt);
+    }
+    public PlanVersion RecordRollback(int restoredNumber, string authorId, DateTimeOffset changedAt)
+    {
+        //Also without a difference: the rollback itself has to be visible in the history.
+        RequirePublished();
+        return CreateVersion(PlanVersionCause.Rollback, authorId, changedAt, restoredNumber);
     }
     public void Close(DateTimeOffset closedAt)
     {

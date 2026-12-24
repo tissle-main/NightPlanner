@@ -65,6 +65,13 @@ internal static class DataSetHash
             );
             Add($"plan|{plan.Id}|{plan.NightId}|{plan.Status}|{plan.CreatedAt:O}|{string.Join(',', assignments)}");
         }
+        foreach(PlanVersion version in data.PlanVersions)
+        {
+            IEnumerable<string> assignments = version.Assignments.Select(
+                a => $"{a.ObservationBlockId}:{a.TelescopeId}:{a.InstrumentId}:{a.Start:O}:{a.End:O}"
+            );
+            Add($"version|{version.PlanId}|{version.Number}|{version.Cause}|{version.CreatedAt:O}|{string.Join(',', assignments)}");
+        }
         return Convert.ToHexStringLower(hash.GetHashAndReset());
 
         void Add(FormattableString line)

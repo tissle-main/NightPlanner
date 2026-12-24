@@ -22,7 +22,7 @@ internal static class PublishPlanEndpoint
             return ProblemResults.Invalid(IdempotencyCodes.KeyInvalid, "The idempotency key is empty or too long.");
         }
         IdempotentRequest? idempotent = IdempotentRequest.From(idempotencyKey, user, $"publish plan {planId}");
-        PlanChangeOutcome outcome = await handler.HandleAsync(planId, idempotent, cancellationToken);
+        PlanChangeOutcome outcome = await handler.HandleAsync(planId, user.RequireUserId(), idempotent, cancellationToken);
         return outcome.ToResult(planId);
     }
 

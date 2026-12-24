@@ -64,6 +64,7 @@ internal sealed class DataSetWriter(AppDbContext thisDb)
         thisDb.WeatherForecastHours.AddRange(data.WeatherForecastHours);
         thisDb.ObservationBlocks.AddRange(data.ObservationBlocks);
         thisDb.NightPlans.AddRange(data.Plans);
+        thisDb.PlanVersions.AddRange(data.PlanVersions);
         await thisDb.SaveChangesAsync(cancellationToken);
         await CopyVisibilityWindowsAsync(data.VisibilityWindows, cancellationToken);
         await thisDb.Database.ExecuteSqlRawAsync(SynchronizeSequencesSql, cancellationToken);

@@ -42,7 +42,12 @@ internal sealed partial class PublishPlanHandler(
             throw new DomainException(PlanCodes.NightAlreadyPublished, "The night already has a published plan.", DomainErrorKind.Conflict);
         }
     }
-    public async Task<PlanChangeOutcome> HandleAsync(Guid planId, IdempotentRequest? idempotent, CancellationToken cancellationToken)
+    public async Task<PlanChangeOutcome> HandleAsync(
+        Guid planId,
+        string userId,
+        IdempotentRequest? idempotent,
+        CancellationToken cancellationToken
+    )
     {
         //Leaving without a commit rolls everything back, the idempotency key included, so a rejected request can be repeated.
         await using IDbContextTransaction transaction = await thisDb.Database.BeginTransactionAsync(cancellationToken);
@@ -57,7 +62,7 @@ internal sealed partial class PublishPlanHandler(
             return PlanChangeOutcome.NotFound;
         }
         DateTimeOffset now = thisTimeProvider.GetUtcNow();
-        opened.Plan.Publish(now.ToWholeMinute());
+        PlanVersion version = opened.Plan.Publish(now.ToWholeMinute(), userId);
         opened.Night.RequireNotEnded(now);
         await RequireNoPublishedPlanAsync(opened, cancellationToken);
 
@@ -72,6 +77,7 @@ internal sealed partial class PublishPlanHandler(
         {
             block.Schedule(opened.ProgramOf(block));
         }
+        thisDb.PlanVersions.Add(version);
         await thisDb.SaveChangesAsync(cancellationToken);
         PlanResponse? response = await thisReader.ReadAsync(planId, cancellationToken);
         if(idempotent is not null)

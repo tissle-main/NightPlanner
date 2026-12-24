@@ -146,6 +146,10 @@ public sealed class ObservationBlock(
     {
         get => NotStarted.Contains(Status);
     }
+    public bool IsExecuted
+    {
+        get => Status is ObservationBlockStatus.InProgress or ObservationBlockStatus.Completed;
+    }
     public IReadOnlyList<Dependency> Dependencies
     {
         get => this.dependencies;
