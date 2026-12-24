@@ -7,4 +7,5 @@ public enum ReturnReason
     Maintenance,
     Removed,
     Failed,
+    RolledBack,
 }

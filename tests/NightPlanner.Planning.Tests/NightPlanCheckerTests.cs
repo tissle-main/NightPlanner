@@ -177,6 +177,53 @@ public sealed class NightPlanCheckerTests
     }
 
     [Test]
+    public async Task CheckRollback_ReportsUntouchedBlock_WhenItViolatesCurrentRules()
+    {
+        //Arrange: the assignment stays where it is, but the forecast for it is gone.
+        PlanningBlock block = Scheduled(1);
+        PlanningSnapshot snapshot = Nights.Snapshot(block) with
+        {
+            Weather = [],
+        };
+
+        //Act
+        IReadOnlyList<RuleViolation> violations = NightPlanChecker.CheckRollback(snapshot, [Place(block, 0)], [Place(block, 0)]);
+        string described = Describe(violations);
+
+        //Assert
+        await Assert.That(described).IsEqualTo("I4:1");
+    }
+
+    [Test]
+    [Arguments(60, "")]
+    [Arguments(30, "I6:2")]
+    [Arguments(0, "NOT_IN_PAST:2 I6:2")]
+    public async Task CheckRollback_ExcusesOnlyBegunBlocks(int start, string expected)
+    {
+        //Arrange: the first block runs now, the second one returns to the plan.
+        PlanningBlock running = Nights.Block(1) with
+        {
+            Status = ObservationBlockStatus.InProgress,
+        };
+        PlanningBlock restored = Nights.Block(2);
+        PlanningSnapshot snapshot = Nights.Snapshot(running, restored) with
+        {
+            Now = Nights.At(20),
+        };
+
+        //Act
+        IReadOnlyList<RuleViolation> violations = NightPlanChecker.CheckRollback(
+            snapshot: snapshot,
+            published: [Place(running, 0)],
+            restored: [Place(running, 0), Place(restored, start)]
+        );
+        string described = Describe(violations);
+
+        //Assert
+        await Assert.That(described).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task Check_ReportsUnknownTelescope()
     {
         //Arrange
