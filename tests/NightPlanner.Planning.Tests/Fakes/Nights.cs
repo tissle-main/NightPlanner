@@ -14,8 +14,11 @@ internal static class Nights
     public const int Spectrograph = 2;
     public const int Telescope = 1;
     public const int Target = 1;
+    public const int DistantTarget = 2;
     public const int Program = 1;
     public const int ChangeOverMinutes = 15;
+    public const double SlewRateDegPerMin = 10d;
+    public const int SettleMinutes = 2;
     public const int Hours = 8;
 
     public static readonly DateTimeOffset Dusk = new(2026, 3, 14, 22, 0, 0, TimeSpan.Zero);
@@ -57,18 +60,28 @@ internal static class Nights
     public static PlanningSnapshot Snapshot(params PlanningBlock[] blocks)
     {
         //One telescope with an imager and a spectrograph, a clear night and a target visible all night.
+        //The coordinates of the first two targets come from example 7 of the specification.
         PlanningInstrument imager = new(Imager, ["filter:R", "imaging"]);
         PlanningInstrument spectrograph = new(Spectrograph, ["slit:1.0", "slit:2.0", "spectroscopy"]);
         return new PlanningSnapshot(
             NightDate: new DateOnly(2026, 3, 14),
             Night: new TimeInterval(Dusk, Dusk.AddHours(Hours)),
             Now: Dusk.AddHours(-6),
-            Telescopes: [new PlanningTelescope(Telescope, ChangeOverMinutes, [imager, spectrograph])],
+            Telescopes: [new PlanningTelescope(Telescope, ChangeOverMinutes, SlewRateDegPerMin, SettleMinutes, [imager, spectrograph])],
+            Targets: [new PlanningTarget(Target, 10d, 20d), new PlanningTarget(DistantTarget, 40d, 20d)],
             Weather: Enumerable.Range(0, Hours).Select(h => Hour(h)).ToList(),
             VisibilityWindows: [new VisibilityWindow(Target, nightId: 1, Dusk, Dusk.AddHours(Hours))],
             Programs: [new PlanningProgram(Program, ProgramCategory.B, RemainingMinutes: 6000)],
             Blocks: blocks
         );
+    }
+    public static PlanningSnapshot SnapshotOfBothTargets(params PlanningBlock[] blocks)
+    {
+        PlanningSnapshot snapshot = Snapshot(blocks);
+        return snapshot with
+        {
+            VisibilityWindows = [..snapshot.VisibilityWindows, new VisibilityWindow(DistantTarget, nightId: 1, Dusk, Dusk.AddHours(Hours))],
+        };
     }
     public static PlannedAssignment Assignment(PlanningBlock block, int start, InstrumentSlot? slot = null, int? duration = null)
     {

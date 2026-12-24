@@ -1,3 +1,5 @@
+using NightPlanner.Planning.Snapshots;
+
 namespace NightPlanner.Planning.Rules;
 
 internal sealed class ChangeOverRule : SeparationRule
@@ -23,6 +25,7 @@ internal sealed class ChangeOverRule : SeparationRule
         return plan.OnTelescope(slot.TelescopeId);
     }
     protected override StartRange? ForbiddenStarts(
+        PlanningBlock block,
         InstrumentSlot slot,
         int durationMinutes,
         PlannedAssignment other,

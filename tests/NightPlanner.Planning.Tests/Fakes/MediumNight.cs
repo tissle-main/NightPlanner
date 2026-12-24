@@ -25,6 +25,7 @@ internal static class MediumNight
             Night: night.Interval,
             Now: new DateTimeOffset(GenerationOptions.DefaultDate, TimeOnly.MinValue, TimeSpan.Zero),
             Telescopes: data.Telescopes.Where(t => t.SiteId == siteId).Select(ToTelescope).ToList(),
+            Targets: data.Targets.Select(t => new PlanningTarget(t.Id, t.RightAscensionDeg, t.DeclinationDeg)).ToList(),
             Weather: data.WeatherForecastHours.Where(w => w.SiteId == siteId && w.Interval.Overlaps(night.Interval)).ToList(),
             VisibilityWindows: data.VisibilityWindows.Where(w => w.NightId == night.Id).ToList(),
             Programs: data.Programs.Select(p => new PlanningProgram(p.Id, p.Category, p.RemainingMinutes)).ToList(),
@@ -37,6 +38,8 @@ internal static class MediumNight
             return new PlanningTelescope(
                 Id: telescope.Id,
                 ChangeOverMinutes: telescope.ChangeOverMinutes,
+                SlewRateDegPerMin: telescope.SlewRateDegPerMin,
+                SettleMinutes: telescope.SettleMinutes,
                 InstalledInstruments: installed.Select(i => new PlanningInstrument(i.InstrumentId, instruments[i.InstrumentId].Capabilities)).ToList()
             );
         }

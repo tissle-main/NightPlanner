@@ -48,6 +48,25 @@ internal static class PlanOracle
             return after || before;
         }
     }
+    private static double SlewMinutes(PlanningSnapshot snapshot, PlanningTelescope telescope, DraftAssignment assignment, DraftAssignment other)
+    {
+        int fromId = snapshot.Blocks.Single(b => b.Id == assignment.BlockId).TargetId;
+        int toId = snapshot.Blocks.Single(b => b.Id == other.BlockId).TargetId;
+        if(fromId == toId)
+        {
+            return 0;
+        }
+
+        //The arccos formula of M11 as it is written. It is imprecise near zero, which the tolerance hides.
+        PlanningTarget from = snapshot.Targets.Single(t => t.Id == fromId);
+        PlanningTarget to = snapshot.Targets.Single(t => t.Id == toId);
+        double dec1 = double.DegreesToRadians(from.DeclinationDeg);
+        double dec2 = double.DegreesToRadians(to.DeclinationDeg);
+        double deltaRa = double.DegreesToRadians(from.RightAscensionDeg - to.RightAscensionDeg);
+        double cosine = Math.Sin(dec1) * Math.Sin(dec2) + Math.Cos(dec1) * Math.Cos(dec2) * Math.Cos(deltaRa);
+        double distance = double.RadiansToDegrees(Math.Acos(Math.Clamp(cosine, -1d, 1d)));
+        return Math.Ceiling(distance / telescope.SlewRateDegPerMin - 1e-6) + telescope.SettleMinutes;
+    }
     private static bool FitsBeside(
         PlanningSnapshot snapshot,
         DraftAssignment assignment,
@@ -55,12 +74,13 @@ internal static class PlanOracle
         IReadOnlyList<DraftAssignment> others
     )
     {
-        int gap = 0;
+        double gap = 0;
         if(other.TelescopeId == assignment.TelescopeId)
         {
-            int changeOver = snapshot.Telescopes.Single(t => t.Id == assignment.TelescopeId).ChangeOverMinutes;
-            bool noGap = other.InstrumentId == assignment.InstrumentId || NeedsNoGap(snapshot, assignment, other, others);
-            gap = noGap ? 0 : changeOver;
+            PlanningTelescope telescope = snapshot.Telescopes.Single(t => t.Id == assignment.TelescopeId);
+            int changeOver = other.InstrumentId == assignment.InstrumentId ? 0 : telescope.ChangeOverMinutes;
+            bool noGap = NeedsNoGap(snapshot, assignment, other, others);
+            gap = noGap ? 0 : Math.Max(changeOver, SlewMinutes(snapshot, telescope, assignment, other));
         }
         else if(other.InstrumentId != assignment.InstrumentId)
         {

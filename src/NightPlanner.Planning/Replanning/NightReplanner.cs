@@ -37,7 +37,8 @@ public static class NightReplanner
         }
 
         //A removal can break the rules for the rest: a dependent block loses its predecessor, or two assignments become neighbours
-        //without the time to change the instrument. One at a time, because removing one of them can be enough for the others.
+        //without the time to change the instrument or to point the telescope. One at a time, because removing one of them can be enough for the
+        //others.
         while(FindConsequence() is RuleViolation consequence)
         {
             cancellationToken.ThrowIfCancellationRequested();

@@ -11,47 +11,49 @@ internal static class SlotGenerator
     private const int TargetAttempts = 40;
     private const int RetryMinutes = 30;
 
-    private static void Fill(NightContext context, Telescope telescope, IReadOnlyList<Instrument> installed, DataRandom random, List<Slot> slots)
+    private static int GapAfter(Slot? previous, Telescope telescope, Instrument instrument, int targetId, IReadOnlyList<Target> targets)
     {
-        Instrument? previous = null;
+        if(previous is null)
+        {
+            return 0;
+        }
+        int changeOver = previous.Instrument.Id == instrument.Id ? 0 : telescope.ChangeOverMinutes;
+        if(previous.TargetId == targetId)
+        {
+            return changeOver;
+        }
+        int slew = SlewTime.Minutes(DirectionOf(previous.TargetId), DirectionOf(targetId), telescope.SlewRateDegPerMin, telescope.SettleMinutes);
+        return Math.Max(changeOver, slew);
+
+        SkyDirection DirectionOf(int id)
+        {
+            Target target = targets[id - 1];
+            return new SkyDirection(target.RightAscensionDeg, target.DeclinationDeg);
+        }
+    }
+    private static void Fill(
+        NightContext context,
+        Telescope telescope,
+        IReadOnlyList<Instrument> installed,
+        IReadOnlyList<Target> targets,
+        DataRandom random,
+        List<Slot> slots
+    )
+    {
+        Slot? previous = null;
         int cursor = 0;
         while(HasRoom())
         {
             Instrument instrument = random.Pick(installed);
-            int offset = cursor;
-            if(ChangesInstrument(previous, instrument))
-            {
-                offset += telescope.ChangeOverMinutes;
-            }
-            int duration = Math.Min(5 * random.Between(4, 32), context.Minutes - offset);
-            if(duration < MinSlotMinutes)
-            {
-                break;
-            }
-            DateTimeOffset start = context.Night.Start.AddMinutes(offset);
-            DateTimeOffset end = start.AddMinutes(duration);
-            List<WeatherForecastHour> weather = context.Weather.Where(w => w.Start < end && start < w.End).ToList();
-            int? targetId = weather.Exists(w => w.IsSiteClosed) ? null : PickTarget(context.Windows, start, end, random);
-            if(targetId is null)
+            int duration = 5 * random.Between(4, 32);
+            if(FindSlot(instrument, duration) is not Slot slot)
             {
                 cursor += RetryMinutes;
                 continue;
             }
-            decimal maxCloudCover = Math.Min(100m, weather.Max(w => w.CloudCover) + random.Between(5, 30));
-            decimal maxSeeing = weather.Max(w => w.Seeing) + random.Between(10, 60) / 100m;
-            Slot slot = new(
-                Context: context,
-                TelescopeId: telescope.Id,
-                Instrument: instrument,
-                TargetId: targetId.Value,
-                Start: start,
-                End: end,
-                MaxCloudCover: maxCloudCover,
-                MaxSeeing: maxSeeing
-            );
             slots.Add(slot);
-            previous = instrument;
-            cursor = offset + duration + random.Between(0, 10);
+            previous = slot;
+            cursor = (int)(slot.End - context.Night.Start).TotalMinutes + random.Between(0, 10);
         }
 
         bool HasRoom()
@@ -59,31 +61,47 @@ internal static class SlotGenerator
             return cursor + MinSlotMinutes <= context.Minutes;
         }
 
-        static bool ChangesInstrument(Instrument? previous, Instrument next)
+        Slot? FindSlot(Instrument instrument, int duration)
         {
-            return previous is not null && previous.Id != next.Id;
-        }
-    }
-    private static int? PickTarget(List<VisibilityWindow> windows, DateTimeOffset start, DateTimeOffset end, DataRandom random)
-    {
-        for(int attempt = 0; CanTry(attempt); attempt++)
-        {
-            VisibilityWindow window = random.Pick(windows);
-            if(Covers(window))
+            //The target comes before the time: the start depends on how far the telescope has to turn.
+            for(int attempt = 0; CanTry(attempt); attempt++)
             {
-                return window.TargetId;
+                VisibilityWindow window = random.Pick(context.Windows);
+                int offset = cursor + GapAfter(previous, telescope, instrument, window.TargetId, targets);
+                int available = Math.Min(duration, context.Minutes - offset);
+                DateTimeOffset start = context.Night.Start.AddMinutes(offset);
+                DateTimeOffset end = start.AddMinutes(available);
+                if(!Covers(window, start, end, available))
+                {
+                    continue;
+                }
+                List<WeatherForecastHour> weather = context.Weather.Where(w => w.Start < end && start < w.End).ToList();
+                if(weather.Exists(w => w.IsSiteClosed))
+                {
+                    continue;
+                }
+                return new Slot(
+                    Context: context,
+                    TelescopeId: telescope.Id,
+                    Instrument: instrument,
+                    TargetId: window.TargetId,
+                    Start: start,
+                    End: end,
+                    MaxCloudCover: Math.Min(100m, weather.Max(w => w.CloudCover) + random.Between(5, 30)),
+                    MaxSeeing: weather.Max(w => w.Seeing) + random.Between(10, 60) / 100m
+                );
             }
+            return null;
         }
-        return null;
 
         bool CanTry(int attempt)
         {
-            return attempt < TargetAttempts && windows.Count > 0;
+            return attempt < TargetAttempts && context.Windows.Count > 0;
         }
 
-        bool Covers(VisibilityWindow window)
+        static bool Covers(VisibilityWindow window, DateTimeOffset start, DateTimeOffset end, int minutes)
         {
-            return window.Start <= start && end <= window.End;
+            return minutes >= MinSlotMinutes && window.Start <= start && end <= window.End;
         }
     }
     public static List<Slot> Generate(Catalog catalog, NightSchedule schedule, ulong seed)
@@ -100,7 +118,7 @@ internal static class SlotGenerator
             {
                 IEnumerable<InstrumentInstallation> installations = context.Night.Installations.Where(i => i.TelescopeId == telescope.Id);
                 List<Instrument> installed = installations.Select(i => catalog.Instruments[i.InstrumentId - 1]).ToList();
-                Fill(context, telescope, installed, random, slots);
+                Fill(context, telescope, installed, catalog.Targets, random, slots);
             }
         }
         return slots;

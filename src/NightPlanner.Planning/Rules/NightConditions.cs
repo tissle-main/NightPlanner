@@ -8,6 +8,10 @@ namespace NightPlanner.Planning.Rules;
 internal sealed class NightConditions(PlanningSnapshot snapshot)
 {
     private readonly Dictionary<int, PlanningTelescope> telescopes = snapshot.Telescopes.ToDictionary(t => t.Id);
+    private readonly Dictionary<int, SkyDirection> directions = snapshot.Targets.ToDictionary(
+        keySelector: t => t.Id,
+        elementSelector: t => new SkyDirection(t.RightAscensionDeg, t.DeclinationDeg)
+    );
     private readonly Dictionary<int, PlanningProgram> programs = snapshot.Programs.ToDictionary(p => p.Id);
     private readonly ILookup<int, VisibilityWindow> visibility = snapshot.VisibilityWindows.ToLookup(w => w.TargetId);
 
@@ -35,6 +39,23 @@ internal sealed class NightConditions(PlanningSnapshot snapshot)
     {
         //A manual change can name a telescope of another site; rule I5 rejects such an assignment.
         return this.telescopes.GetValueOrDefault(telescopeId)?.ChangeOverMinutes ?? 0;
+    }
+    public int SlewMinutesOf(int telescopeId, int fromTargetId, int toTargetId)
+    {
+        if(fromTargetId == toTargetId)
+        {
+            return 0;
+        }
+        if(!this.telescopes.TryGetValue(telescopeId, out PlanningTelescope? telescope))
+        {
+            return 0;
+        }
+        return SlewTime.Minutes(
+            from: this.directions[fromTargetId],
+            to: this.directions[toTargetId],
+            slewRateDegPerMin: telescope.SlewRateDegPerMin,
+            settleMinutes: telescope.SettleMinutes
+        );
     }
     public PlanningProgram Program(int id)
     {

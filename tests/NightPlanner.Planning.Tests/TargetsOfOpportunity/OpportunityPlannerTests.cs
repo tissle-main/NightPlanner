@@ -276,7 +276,7 @@ public sealed class OpportunityPlannerTests
         //Arrange
         PublishedNight night = Night(now: 0);
         PlanningTelescope first = night.Snapshot.Telescopes[0];
-        PlanningTelescope second = new(2, ChangeOverMinutes: 0, [new PlanningInstrument(3, ["imaging"])]);
+        PlanningTelescope second = new(2, ChangeOverMinutes: 0, SlewRateDegPerMin: 1d, SettleMinutes: 0, [new PlanningInstrument(3, ["imaging"])]);
         PublishedNight reversed = night with
         {
             Snapshot = night.Snapshot with

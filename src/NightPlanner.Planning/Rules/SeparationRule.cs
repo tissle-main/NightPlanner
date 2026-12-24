@@ -25,9 +25,9 @@ internal abstract class SeparationRule : IPlanningRule
 
     #region Instance
     protected abstract string Description { get; }
-    private StartRange? FindForbidden(InstrumentSlot slot, int durationMinutes, PlannedAssignment other, PlanState plan)
+    private StartRange? FindForbidden(PlanningBlock block, InstrumentSlot slot, int durationMinutes, PlannedAssignment other, PlanState plan)
     {
-        StartRange? forbidden = ForbiddenStarts(slot, durationMinutes, other, plan.Conditions);
+        StartRange? forbidden = ForbiddenStarts(block, slot, durationMinutes, other, plan.Conditions);
         if(AppliesToTargetOfOpportunity)
         {
             return forbidden;
@@ -63,7 +63,23 @@ internal abstract class SeparationRule : IPlanningRule
         return range;
     }
     protected abstract IReadOnlyList<PlannedAssignment> Neighbours(InstrumentSlot slot, PlanState plan);
-    protected abstract StartRange? ForbiddenStarts(InstrumentSlot slot, int durationMinutes, PlannedAssignment other, NightConditions conditions);
+    protected abstract StartRange? ForbiddenStarts(
+        PlanningBlock block,
+        InstrumentSlot slot,
+        int durationMinutes,
+        PlannedAssignment other,
+        NightConditions conditions
+    );
+    public int GapAfter(PlannedAssignment previous, PlannedAssignment next, NightConditions conditions)
+    {
+        //The minutes this rule requires between two adjacent assignments of one telescope.
+        StartRange? forbidden = ForbiddenStarts(next.Block, next.Slot, next.Block.DurationMinutes, previous, conditions);
+        if(forbidden is StartRange range)
+        {
+            return range.Last + 1 - previous.End;
+        }
+        return 0;
+    }
     public IEnumerable<Separation> SeparationsOf(PlanningBlock block, InstrumentSlot slot, PlanState plan)
     {
         foreach(PlannedAssignment other in Neighbours(slot, plan))
@@ -72,7 +88,7 @@ internal abstract class SeparationRule : IPlanningRule
             {
                 continue;
             }
-            if(FindForbidden(slot, block.DurationMinutes, other, plan) is StartRange forbidden)
+            if(FindForbidden(block, slot, block.DurationMinutes, other, plan) is StartRange forbidden)
             {
                 yield return new Separation(other, forbidden);
             }
@@ -126,7 +142,8 @@ internal abstract class SeparationRule : IPlanningRule
             {
                 return false;
             }
-            return FindForbidden(assignment.Slot, duration, other, plan) is StartRange forbidden && forbidden.Contains(assignment.Start);
+            StartRange? forbidden = FindForbidden(assignment.Block, assignment.Slot, duration, other, plan);
+            return forbidden is StartRange range && range.Contains(assignment.Start);
         }
     }
     #endregion

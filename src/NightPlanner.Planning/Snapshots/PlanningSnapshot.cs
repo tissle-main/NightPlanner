@@ -9,6 +9,7 @@ public sealed record PlanningSnapshot(
     TimeInterval Night,
     DateTimeOffset Now,
     IReadOnlyList<PlanningTelescope> Telescopes,
+    IReadOnlyList<PlanningTarget> Targets,
     IReadOnlyList<WeatherForecastHour> Weather,
     IReadOnlyList<VisibilityWindow> VisibilityWindows,
     IReadOnlyList<PlanningProgram> Programs,

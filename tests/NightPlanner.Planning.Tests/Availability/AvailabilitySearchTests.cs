@@ -143,7 +143,7 @@ public sealed class AvailabilitySearchTests
     {
         //Arrange
         PublishedNight night = Night((0, 60, Nights.Imager));
-        PlanningTelescope second = new(2, ChangeOverMinutes: 0, [new PlanningInstrument(3, ["imaging"])]);
+        PlanningTelescope second = new(2, ChangeOverMinutes: 0, SlewRateDegPerMin: 1d, SettleMinutes: 0, [new PlanningInstrument(3, ["imaging"])]);
         PlanningTelescope third = second with
         {
             Id = 3,

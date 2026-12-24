@@ -72,7 +72,7 @@ internal static class Opportunities
     }
     public static PublishedNight BuildAndPublish(PlanningSnapshot snapshot, int now)
     {
-        NightPlanDraft draft = NightPlanBuilder.Build(snapshot, PlanningStrategies.Default, CancellationToken.None);
+        NightPlanDraft draft = NightPlanBuilder.Build(snapshot, PlanningStrategies.Default, optimizeOrder: false, CancellationToken.None);
         return Publish(snapshot, draft.Assignments, Nights.At(now));
     }
     public static PublishedNight Apply(PublishedNight night, PlanningBlock block, OpportunityPlacement placement, DateTimeOffset now)

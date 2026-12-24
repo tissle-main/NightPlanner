@@ -1,7 +1,6 @@
 using System.Reflection;
 using NetArchTest.Rules;
 using NightPlanner.Domain.Sites;
-using NightPlanner.Planning.Geometry;
 using ArchitectureResult = NetArchTest.Rules.TestResult;
 
 namespace NightPlanner.Planning.Tests.Architecture;
@@ -34,7 +33,7 @@ public sealed class DependencyTests
     public async Task Planning_DoesNotDependOnInfrastructure()
     {
         //Act
-        ArchitectureResult result = CheckNoInfrastructureDependencies(typeof(AngularDistance).Assembly);
+        ArchitectureResult result = CheckNoInfrastructureDependencies(typeof(NightPlanBuilder).Assembly);
 
         //Assert
         await Assert.That(result.FailingTypeNames ?? []).IsEmpty();

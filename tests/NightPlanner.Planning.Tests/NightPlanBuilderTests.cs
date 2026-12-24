@@ -14,7 +14,7 @@ public sealed class NightPlanBuilderTests
     #region Static
     private static NightPlanDraft Build(PlanningSnapshot snapshot, string strategy = PlanningStrategies.Default)
     {
-        return NightPlanBuilder.Build(snapshot, strategy, CancellationToken.None);
+        return NightPlanBuilder.Build(snapshot, strategy, optimizeOrder: false, CancellationToken.None);
     }
     private static string Describe(NightPlanDraft draft)
     {
