@@ -6,4 +6,9 @@ if(args is ["compare"])
     StrategyComparison.Print(Console.Out);
     return;
 }
+if(args is ["compare-order"])
+{
+    OrderComparison.Print(Console.Out);
+    return;
+}
 BenchmarkSwitcher.FromAssembly(typeof(PlanningBenchmarks).Assembly).Run(args);

@@ -69,7 +69,7 @@ public class ReplanningBenchmarks
                 windSpeed: w.Item.WindSpeed
             )
         );
-        NightPlanDraft draft = NightPlanBuilder.Build(snapshot, PlanningStrategies.Default, CancellationToken.None);
+        NightPlanDraft draft = NightPlanBuilder.Build(snapshot, PlanningStrategies.Default, optimizeOrder: false, CancellationToken.None);
         PlanningSnapshot cloudy = snapshot with
         {
             Weather = weather.ToList(),
