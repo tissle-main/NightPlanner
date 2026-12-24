@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using NightPlanner.Api.Features.Instruments;
+using NightPlanner.Api.Infrastructure;
 using NightPlanner.Api.Infrastructure.Errors;
 using NightPlanner.Api.Infrastructure.Paging;
 using NightPlanner.Api.Persistence;
@@ -10,17 +11,6 @@ namespace NightPlanner.Api.Features.ObservationBlocks.Browse;
 
 internal static class BrowseObservationBlocksEndpoints
 {
-    private static ObservationBlockStatus? ParseStatus(string name)
-    {
-        foreach(ObservationBlockStatus status in Enum.GetValues<ObservationBlockStatus>())
-        {
-            if(string.Equals(status.ToString(), name, StringComparison.OrdinalIgnoreCase))
-            {
-                return status;
-            }
-        }
-        return null;
-    }
     private static async Task<Results<Ok<PageResponse<ObservationBlockResponse>>, ProblemHttpResult>> GetBlocksAsync(
         [AsParameters] ObservationBlockQuery query,
         AppDbContext db,
@@ -46,7 +36,7 @@ internal static class BrowseObservationBlocksEndpoints
         }
         if(query.Status is not null)
         {
-            if(ParseStatus(query.Status) is not ObservationBlockStatus status)
+            if(EnumNames.Parse<ObservationBlockStatus>(query.Status) is not ObservationBlockStatus status)
             {
                 return ProblemResults.Invalid(ObservationBlockCodes.StatusFilterInvalid, $"Unknown status '{query.Status}'.");
             }
