@@ -93,6 +93,7 @@ internal sealed class PlanReader(AppDbContext thisDb)
             PlanValue: decimal.Round(await CalculateValueAsync(plan, night, cancellationToken), 2),
             Assignments: ordered.Select(
                 a => new PlanAssignmentResponse(
+                    AssignmentId: a.Id,
                     ObId: a.ObservationBlockId,
                     TelescopeId: a.TelescopeId,
                     InstrumentId: a.InstrumentId,

@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NightPlanner.Api.Infrastructure.Security;
@@ -20,6 +21,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncInitializ
     public bool RunsJobs { get; init; }
     public TimeSpan RetryDelay { get; init; } = TimeSpan.Zero;
     public ILoggerProvider? Logs { get; init; }
+    public TimeProvider? Time { get; init; }
 
     private string ConnectionString
     {
@@ -60,6 +62,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncInitializ
             builder.ConfigureLogging(logging =>
             {
                 logging.AddProvider(Logs);
+            });
+        }
+        if(Time is not null)
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(Time);
             });
         }
         builder.UseSetting("Database:MigrateOnStartup", "true");

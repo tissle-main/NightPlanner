@@ -30,7 +30,7 @@ internal sealed class TelescopeUtilizationReader(AppDbContext thisDb)
         CancellationToken cancellationToken
     )
     {
-        //A block that failed keeps its place in the old plan, so a completed block counts only for the night when it was observed.
+        //A completed block counts only for the night when it was observed, even if the plan of another night still names it.
         var plans = nights.Join(
             inner: thisDb.NightPlans,
             outerKeySelector: n => n.Id,
