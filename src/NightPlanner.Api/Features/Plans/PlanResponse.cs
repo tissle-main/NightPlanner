@@ -1,3 +1,5 @@
+using NightPlanner.Api.Features.Plans.BuildDraft;
+
 namespace NightPlanner.Api.Features.Plans;
 
 internal sealed record PlanResponse(
@@ -11,5 +13,6 @@ internal sealed record PlanResponse(
     decimal PlanValue,
     IReadOnlyList<PlanAssignmentResponse> Assignments,
     UnscheduledResponse Unscheduled,
-    long? ElapsedMs
+    long? ElapsedMs,
+    OrderOptimizationResponse? Optimization
 );

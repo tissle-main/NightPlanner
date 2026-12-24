@@ -21,10 +21,16 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
 
     private static List<PlanningTelescope> TelescopesOf(Night night, Dictionary<int, PlanningInstrument> instruments)
     {
-        //The change-over does not affect free time, so the telescopes themselves are not read.
+        //The change-over and slewing do not affect free time, so the telescopes themselves are not read.
         IEnumerable<InstrumentInstallation> suitable = night.Installations.Where(i => instruments.ContainsKey(i.InstrumentId));
         IEnumerable<PlanningTelescope> telescopes = suitable.GroupBy(i => i.TelescopeId).Select(
-            g => new PlanningTelescope(g.Key, ChangeOverMinutes: 0, g.Select(i => instruments[i.InstrumentId]).ToList())
+            g => new PlanningTelescope(
+                Id: g.Key,
+                ChangeOverMinutes: 0,
+                SlewRateDegPerMin: 1d,
+                SettleMinutes: 0,
+                InstalledInstruments: g.Select(i => instruments[i.InstrumentId]).ToList()
+            )
         );
         return telescopes.ToList();
     }
@@ -110,6 +116,7 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
                 Night: night.Interval,
                 Now: now,
                 Telescopes: TelescopesOf(night, instruments),
+                Targets: [],
                 Weather: weather[night.SiteId].Where(w => w.Start < night.End && w.End > night.Start).ToList(),
                 VisibilityWindows: visibility[night.Id].ToList(),
                 Programs: [],

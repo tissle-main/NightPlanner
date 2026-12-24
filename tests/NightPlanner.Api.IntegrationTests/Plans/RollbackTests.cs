@@ -249,6 +249,38 @@ public sealed class RollbackTests(ApiFactory thisFactory)
     }
 
     [Test]
+    public async Task Rollback_ReturnsViolation_WhenSlewTakesLongerNow(CancellationToken cancellationToken)
+    {
+        //Arrange: version 1 leaves exactly the 5 minutes that the telescope needs to turn to the second target.
+        PlanScenario scenario = await PlanScenario.CreateAsync(thisFactory, cancellationToken);
+        PlanScenario distant = scenario with
+        {
+            TargetId = await PlanScenario.AddDistantTargetAsync(thisFactory, scenario, cancellationToken),
+        };
+        ObservationBlock kept = scenario.Block();
+        ObservationBlock removed = distant.Block();
+        await PlanScenario.StoreAsync(thisFactory, cancellationToken, kept, removed);
+        using HttpClient client = thisFactory.CreateAuthenticatedClient();
+        Guid planId = await client.PublishDraftAsync(scenario, cancellationToken);
+        await ChangeAsync(client, planId, Removal(removed.Id), cancellationToken);
+        await UpdateAsync(
+            update: db => db.Telescopes.Where(t => t.Id == scenario.TelescopeId).ExecuteUpdateAsync(
+                setPropertyCalls: s => s.SetProperty(t => t.SettleMinutes, 3),
+                cancellationToken: cancellationToken
+            ),
+            cancellationToken: cancellationToken
+        );
+
+        //Act
+        using HttpResponseMessage response = await client.RollBackAsync(planId, number: 1, cancellationToken);
+        string violations = await response.ReadViolationsAsync(cancellationToken);
+
+        //Assert
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+        await Assert.That(violations).IsEqualTo($"I12:{removed.Id}");
+    }
+
+    [Test]
     public async Task Rollback_RemovesTargetOfOpportunity(CancellationToken cancellationToken)
     {
         //Arrange
