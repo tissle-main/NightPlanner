@@ -1,0 +1,3 @@
+namespace NightPlanner.Api.Features.Reports.TelescopeUtilization;
+
+internal sealed record TelescopeUtilizationResponse(IReadOnlyList<TelescopeUtilizationRowResponse> Items);
