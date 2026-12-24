@@ -166,6 +166,30 @@ public sealed class NightTests
     }
 
     [Test]
+    [Arguments(-1, true)]
+    [Arguments(0, false)]
+    [Arguments(1, false)]
+    public async Task RequireStarted_Throws_BeforeStartOfNight(int minutesAfterStart, bool early)
+    {
+        //Arrange
+        Night night = CreateNight();
+        DomainException? exception = null;
+
+        //Act
+        try
+        {
+            night.RequireStarted(night.Start.AddMinutes(minutesAfterStart));
+        }
+        catch(DomainException caught)
+        {
+            exception = caught;
+        }
+
+        //Assert
+        await Assert.That(exception?.Code).IsEqualTo(early ? ErrorCodes.NightNotStarted : null);
+    }
+
+    [Test]
     [Arguments(-1, false)]
     [Arguments(0, true)]
     [Arguments(1, true)]

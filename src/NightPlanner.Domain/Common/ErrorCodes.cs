@@ -22,6 +22,7 @@ public static class ErrorCodes
     public const string InstrumentOtherSite = "instrument_other_site";
     public const string IntervalEmpty = "interval_empty";
     public const string NightEnded = "night_ended";
+    public const string NightNotStarted = "night_not_started";
     public const string ObCapabilityInvalid = "ob_capability_invalid";
     public const string ObCompletedBeforeStart = "ob_completed_before_start";
     public const string ObDurationInvalid = "ob_duration_invalid";
@@ -29,6 +30,7 @@ public static class ErrorCodes
     public const string ObMaxCloudCoverInvalid = "ob_max_cloud_cover_invalid";
     public const string ObMaxSeeingInvalid = "ob_max_seeing_invalid";
     public const string ObNoCapableInstrument = "ob_no_capable_instrument";
+    public const string ObPredecessorIncomplete = "ob_predecessor_incomplete";
     public const string ObProgramMismatch = "ob_program_mismatch";
     public const string ObReturnReasonInvalid = "ob_return_reason_invalid";
     public const string ObStartWindowIncomplete = "ob_start_window_incomplete";
@@ -52,6 +54,7 @@ public static class ErrorCodes
     public const string TargetRightAscensionInvalid = "target_right_ascension_invalid";
     public const string TelescopeChangeOverInvalid = "telescope_change_over_invalid";
     public const string TelescopeNameInvalid = "telescope_name_invalid";
+    public const string TelescopeBusy = "telescope_busy";
     public const string TelescopeOtherSite = "telescope_other_site";
     public const string TelescopePortsExhausted = "telescope_ports_exhausted";
     public const string TelescopePortsInvalid = "telescope_ports_invalid";
