@@ -19,6 +19,7 @@ internal sealed class DataSetWriter(AppDbContext thisDb)
         SELECT setval(pg_get_serial_sequence('targets', 'id'), (SELECT max(id) FROM targets));
         SELECT setval(pg_get_serial_sequence('programs', 'id'), (SELECT max(id) FROM programs));
         SELECT setval(pg_get_serial_sequence('nights', 'id'), (SELECT max(id) FROM nights));
+        SELECT setval(pg_get_serial_sequence('cadence_series', 'id'), (SELECT max(id) FROM cadence_series));
         SELECT setval(pg_get_serial_sequence('observation_blocks', 'id'), (SELECT max(id) FROM observation_blocks));
         """;
     private const string CopyVisibilityWindowsSql = "COPY visibility_windows (target_id, night_id, start, \"end\") FROM STDIN (FORMAT BINARY)";
@@ -62,6 +63,7 @@ internal sealed class DataSetWriter(AppDbContext thisDb)
         thisDb.Programs.AddRange(data.Programs);
         thisDb.Nights.AddRange(data.Nights);
         thisDb.WeatherForecastHours.AddRange(data.WeatherForecastHours);
+        thisDb.CadenceSeries.AddRange(data.Series);
         thisDb.ObservationBlocks.AddRange(data.ObservationBlocks);
         thisDb.NightPlans.AddRange(data.Plans);
         thisDb.PlanVersions.AddRange(data.PlanVersions);

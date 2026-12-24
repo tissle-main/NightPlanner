@@ -32,7 +32,7 @@ internal static class BrowseObservationBlocksEndpoints
         }
         if(query.TimeCritical is bool timeCritical)
         {
-            blocks = blocks.Where(o => (o.EarliestStart != null) == timeCritical);
+            blocks = blocks.Where(o => (o.EarliestStart != null || o.SeriesId != null) == timeCritical);
         }
         if(query.Status is not null)
         {

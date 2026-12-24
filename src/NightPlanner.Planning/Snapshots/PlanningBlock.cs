@@ -1,3 +1,4 @@
+using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
 
 namespace NightPlanner.Planning.Snapshots;
@@ -17,6 +18,12 @@ public sealed record PlanningBlock(
     IReadOnlyList<PlanningDependency> Dependencies
 )
 {
+    public int? SeriesId { get; init; }
+    public NightRange? Nights { get; init; }
+    public bool IsTimeCritical
+    {
+        get => EarliestStart is not null || Nights is not null;
+    }
     public bool IsTargetOfOpportunity
     {
         get => ProgramId is null;

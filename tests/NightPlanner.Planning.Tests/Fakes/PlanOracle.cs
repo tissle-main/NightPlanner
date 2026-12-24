@@ -94,7 +94,8 @@ internal static class PlanOracle
         bool startsInTime = block.EarliestStart is null || (block.EarliestStart <= assignment.Start && assignment.Start <= block.LatestStart);
         bool lastsAsRequired = (assignment.End - assignment.Start).TotalMinutes == block.DurationMinutes;
         bool insideNight = snapshot.Night.Start <= assignment.Start && assignment.End <= snapshot.Night.End;
-        return assignment.Start >= snapshot.Now && lastsAsRequired && insideNight && startsInTime;
+        bool rightNight = block.Nights is null || (block.Nights.First <= snapshot.NightDate && snapshot.NightDate <= block.Nights.Last);
+        return assignment.Start >= snapshot.Now && lastsAsRequired && insideNight && startsInTime && rightNight;
     }
     private static bool FitsQuota(PlanningSnapshot snapshot, PlanningBlock block, IReadOnlyList<DraftAssignment> others)
     {

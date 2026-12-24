@@ -4,6 +4,12 @@ internal sealed class JobOptions
 {
     #region Static
     public const string SectionName = "Jobs";
+
+    public static bool AreEnabled(IConfiguration configuration)
+    {
+        JobOptions options = configuration.GetSection(SectionName).Get<JobOptions>() ?? new();
+        return options.Enabled;
+    }
     #endregion
 
     #region Instance

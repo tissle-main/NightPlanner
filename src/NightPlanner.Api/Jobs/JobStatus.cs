@@ -6,4 +6,5 @@ internal enum JobStatus
     Running,
     Completed,
     Failed,
+    Cancelled,
 }

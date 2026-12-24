@@ -1,5 +1,6 @@
 using System.Globalization;
 using NightPlanner.Domain.Common;
+using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.Programs;
 using NightPlanner.Domain.Sites;
 
@@ -134,9 +135,13 @@ public sealed class ObservationBlock(
     public ReturnReason? LastReturnReason { get; private set; }
     public DateTimeOffset? StartedAt { get; private set; }
     public DateTimeOffset? CompletedAt { get; private set; }
+    public int? SeriesId { get; private set; }
+    public int? SeriesIndex { get; private set; }
+    public DateOnly? FirstNight { get; private set; }
+    public DateOnly? LastNight { get; private set; }
     public bool IsTimeCritical
     {
-        get => EarliestStart is not null;
+        get => EarliestStart is not null || SeriesId is not null;
     }
     public bool IsTargetOfOpportunity
     {
@@ -241,6 +246,13 @@ public sealed class ObservationBlock(
         }
     }
 
+    internal void JoinSeries(int seriesId, int index, NightRange nights)
+    {
+        SeriesId = seriesId;
+        SeriesIndex = index;
+        FirstNight = nights.First;
+        LastNight = nights.Last;
+    }
     public void RequireCoveredBy(IEnumerable<Instrument> instruments)
     {
         if(!instruments.Any(IsCovering))
@@ -379,6 +391,32 @@ public sealed class ObservationBlock(
         RequireProgram(program);
         ReleaseIfScheduled(program);
         Status = ObservationBlockStatus.Cancelled;
+    }
+    public bool CanBeMissed(DateOnly firstOpenNight)
+    {
+        return IsNotStarted && LastNight < firstOpenNight;
+    }
+    public void Miss(ScienceProgram? program, DateOnly firstOpenNight)
+    {
+        RequireStatus("miss", NotStarted);
+        if(LastNight is not DateOnly lastNight)
+        {
+            throw new DomainException(ErrorCodes.ObNotInSeries, $"Observation block {Id} is not an instance of a series.", DomainErrorKind.Conflict);
+        }
+        if(lastNight >= firstOpenNight)
+        {
+            throw new DomainException(
+                code: ErrorCodes.ObIntervalNotPassed,
+                message: string.Create(CultureInfo.InvariantCulture, $"Observation block {Id} can still be observed until {lastNight:yyyy-MM-dd}."),
+                kind: DomainErrorKind.Conflict
+            );
+        }
+        if(Status == ObservationBlockStatus.Scheduled)
+        {
+            //An observation cannot start after the end of its night, so the time reserved for it is released.
+            ReturnToPending(program, ReturnReason.Expired);
+        }
+        Status = ObservationBlockStatus.Missed;
     }
     #endregion
 }

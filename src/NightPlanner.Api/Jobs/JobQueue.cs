@@ -17,8 +17,8 @@ internal sealed class JobQueue(AppDbContext thisDb, JobSignal thisSignal, TimePr
         string status = job.Status.ToString();
         int inserted = await thisDb.Database.ExecuteSqlAsync(
             sql: $"""
-                INSERT INTO background_jobs (id, type, partition_key, payload, trace_parent, created_at, status, attempts)
-                VALUES ({job.Id}, {job.Type}, {job.PartitionKey}, {job.Payload}::jsonb, {job.TraceParent}, {job.CreatedAt}, {status}, 0)
+                INSERT INTO background_jobs (id, type, partition_key, payload, trace_parent, created_at, status, attempts, progress)
+                VALUES ({job.Id}, {job.Type}, {job.PartitionKey}, {job.Payload}::jsonb, {job.TraceParent}, {job.CreatedAt}, {status}, 0, 0)
                 ON CONFLICT (id) DO NOTHING
                 """,
             cancellationToken: cancellationToken

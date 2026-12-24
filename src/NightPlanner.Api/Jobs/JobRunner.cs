@@ -22,6 +22,9 @@ internal sealed partial class JobRunner(
     [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId} of type {JobType} failed on attempt {Attempt}")]
     private static partial void LogFailed(ILogger logger, Exception exception, Guid jobId, string jobType, int attempt);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} of type {JobType} was cancelled before it started")]
+    private static partial void LogCancelled(ILogger logger, Guid jobId, string jobType);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Attempt {Attempt} of job {JobId} was abandoned: another worker has taken the job over")]
     private static partial void LogAbandoned(ILogger logger, int attempt, Guid jobId);
 
@@ -63,12 +66,20 @@ internal sealed partial class JobRunner(
         //The handler has rolled its transaction back, but its changes are still tracked.
         db.ChangeTracker.Clear();
         BackgroundJob job = await db.BackgroundJobs.SingleAsync(j => j.Id == jobId, cancellationToken);
-        LogFailed(thisLogger, exception, job.Id, job.Type, attempt);
+        if(exception is not JobCancelledException)
+        {
+            LogFailed(thisLogger, exception, job.Id, job.Type, attempt);
+        }
         if(!job.IsRunning(attempt))
         {
             return false;
         }
-        if(exception is DomainException domain)
+        if(job.CancelRequestedAt is not null)
+        {
+            //Also after a failure: nobody waits for the next attempt.
+            job.Cancel(thisTimeProvider.GetUtcNow());
+        }
+        else if(exception is DomainException domain)
         {
             //The same input breaks the same rule again.
             job.Fail(domain.Code, domain.Message, thisTimeProvider.GetUtcNow());
@@ -94,6 +105,14 @@ internal sealed partial class JobRunner(
     private async Task RunAsync(IServiceProvider services, AppDbContext db, BackgroundJob job, CancellationToken cancellationToken)
     {
         using Activity activity = StartActivity(job);
+        if(job.CancelRequestedAt is not null)
+        {
+            //The process stopped before the worker could look at the request.
+            job.Cancel(thisTimeProvider.GetUtcNow());
+            await db.SaveChangesAsync(cancellationToken);
+            LogFinished(thisLogger, job.Id, job.Type, job.Attempts, job.Status, elapsedMs: 0);
+            return;
+        }
         if(!job.HasAttemptsLeft)
         {
             //Every attempt ended together with the process, so the job itself may be what stops it.
@@ -104,7 +123,16 @@ internal sealed partial class JobRunner(
         }
         long started = thisTimeProvider.GetTimestamp();
         job.Start(thisTimeProvider.GetUtcNow());
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch(DbUpdateConcurrencyException)
+        {
+            //A user cancelled the job after it was read from the queue.
+            LogCancelled(thisLogger, job.Id, job.Type);
+            return;
+        }
         int attempt = job.Attempts;
         try
         {

@@ -15,6 +15,7 @@ public static class DataGenerator
         List<Slot> slots = SlotGenerator.Generate(catalog, nights, options.Seed);
         Workload workload = WorkloadGenerator.Generate(profile, catalog, nights, slots, options);
         (List<NightPlan> plans, List<PlanVersion> versions) = PlanGenerator.Generate(nights, slots, workload, options.Seed);
+        SeriesSet series = SeriesGenerator.Generate(profile, catalog, workload.Blocks.Count, options);
         return new DataSet(
             Sites: catalog.Sites,
             Telescopes: catalog.Telescopes,
@@ -24,7 +25,8 @@ public static class DataGenerator
             Nights: nights.Nights.Select(n => n.Night).ToList(),
             VisibilityWindows: nights.Nights.SelectMany(n => n.Windows).ToList(),
             WeatherForecastHours: nights.Nights.SelectMany(n => n.Weather).ToList(),
-            ObservationBlocks: workload.Blocks,
+            Series: series.Series,
+            ObservationBlocks: workload.Blocks.Concat(series.Instances).ToList(),
             Plans: plans,
             PlanVersions: versions
         );

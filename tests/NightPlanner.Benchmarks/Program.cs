@@ -11,4 +11,9 @@ if(args is ["compare-order"])
     OrderComparison.Print(Console.Out);
     return;
 }
+if(args is ["compare-forecast"])
+{
+    ForecastComparison.Print(Console.Out);
+    return;
+}
 BenchmarkSwitcher.FromAssembly(typeof(PlanningBenchmarks).Assembly).Run(args);
