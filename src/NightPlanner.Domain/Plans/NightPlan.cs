@@ -86,6 +86,21 @@ public sealed class NightPlan(int nightId, DateTimeOffset createdAt, string? str
     {
         return this.assignments.Exists(a => a.ObservationBlockId == observationBlockId);
     }
+    public void RequireTelescopeFree(int observationBlockId, IReadOnlySet<int> runningBlockIds)
+    {
+        int telescopeId = AssignmentOf(observationBlockId).TelescopeId;
+        Assignment? running = this.assignments.Find(
+            a => a.TelescopeId == telescopeId && a.ObservationBlockId != observationBlockId && runningBlockIds.Contains(a.ObservationBlockId)
+        );
+        if(running is not null)
+        {
+            throw new DomainException(
+                code: ErrorCodes.TelescopeBusy,
+                message: $"Telescope {telescopeId} is still observing block {running.ObservationBlockId}.",
+                kind: DomainErrorKind.Conflict
+            );
+        }
+    }
     public void RequirePublished()
     {
         RequireOpen();

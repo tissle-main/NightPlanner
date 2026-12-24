@@ -309,6 +309,31 @@ public sealed class ObservationBlock(
         LastReturnReason = reason;
         Status = ObservationBlockStatus.Pending;
     }
+    public void RequirePredecessorsCompleted(IEnumerable<ObservationBlock> predecessors, DateTimeOffset now)
+    {
+        Dictionary<int, ObservationBlock> byId = predecessors.ToDictionary(p => p.Id);
+        foreach(Dependency dependency in Dependencies)
+        {
+            if(!IsSatisfied(dependency))
+            {
+                throw new DomainException(
+                    code: ErrorCodes.ObPredecessorIncomplete,
+                    message: string.Create(
+                        provider: CultureInfo.InvariantCulture,
+                        handler: $"Observation block {Id} can start {dependency.LagMinutes} minutes after block {dependency.PredecessorId} completes."
+                    ),
+                    kind: DomainErrorKind.Conflict
+                );
+            }
+        }
+
+        bool IsSatisfied(Dependency dependency)
+        {
+            //Compared as a difference: the lag has no upper limit, so the sum may not be a valid time.
+            DateTimeOffset? completedAt = byId[dependency.PredecessorId].CompletedAt;
+            return completedAt is not null && (now - completedAt.Value).TotalMinutes >= dependency.LagMinutes;
+        }
+    }
     public void Start(DateTimeOffset startedAt)
     {
         RequireStatus("start", ObservationBlockStatus.Scheduled);

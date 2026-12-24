@@ -74,6 +74,17 @@ public sealed class Night
         }
         this.installations.Add(new InstrumentInstallation(telescope.Id, instrument.Id));
     }
+    public void RequireStarted(DateTimeOffset now)
+    {
+        if(now < Start)
+        {
+            throw new DomainException(
+                code: ErrorCodes.NightNotStarted,
+                message: string.Create(CultureInfo.InvariantCulture, $"The night of {Date:yyyy-MM-dd} at site {SiteId} has not started yet."),
+                kind: DomainErrorKind.Conflict
+            );
+        }
+    }
     public void RequireNotEnded(DateTimeOffset now)
     {
         if(now >= End)

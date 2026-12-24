@@ -8,4 +8,5 @@ public enum PlanVersionCause
     Weather,
     Withdrawal,
     Rollback,
+    Failure,
 }
