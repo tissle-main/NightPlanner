@@ -25,6 +25,9 @@ internal sealed class RuleSet(IReadOnlyList<IPlanningRule> rules)
         ]
     );
     public static RuleSet ForAnyTarget { get; } = new(Standard.rules.Where(r => r is not VisibilityRule).ToList());
+    public static RuleSet Coverage { get; } = new(
+        Standard.rules.Where(r => r is InstalledInstrumentRule or NightBoundsRule or VisibilityRule).ToList()
+    );
 
     private static bool Applies(IPlanningRule rule, PlanningBlock block)
     {
