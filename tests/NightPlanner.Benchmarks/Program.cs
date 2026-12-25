@@ -21,4 +21,9 @@ if(args is ["compare-configuration"])
     ConfigurationComparison.Print(Console.Out);
     return;
 }
+if(args is ["compare-consortium"])
+{
+    await ConsortiumComparison.PrintAsync(Console.Out);
+    return;
+}
 BenchmarkSwitcher.FromAssembly(typeof(PlanningBenchmarks).Assembly).Run(args);

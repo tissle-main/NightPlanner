@@ -1,5 +1,6 @@
 using FluentValidation;
 using NightPlanner.Api.Features.Plans.BuildDraft;
+using NightPlanner.Api.Features.Plans.BuildNightDrafts;
 using NightPlanner.Api.Features.Plans.ChangeAssignments;
 using NightPlanner.Api.Features.Plans.Publish;
 using NightPlanner.Api.Features.Plans.Rollback;
@@ -21,7 +22,9 @@ internal static class PlansFeature
         services.AddScoped<PlanReader>();
         services.AddScoped<PlanOpener>();
         services.AddScoped<IdempotencyStore>();
+        services.AddScoped<DraftWriter>();
         services.AddScoped<BuildDraftHandler>();
+        services.AddScoped<BuildNightDraftsHandler>();
         services.AddScoped<PublishPlanHandler>();
         services.AddScoped<ChangeAssignmentsHandler>();
         services.AddScoped<RollbackHandler>();
@@ -31,6 +34,7 @@ internal static class PlansFeature
     public static IEndpointRouteBuilder MapPlansEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapBuildDraft();
+        app.MapBuildNightDrafts();
         app.MapBrowsePlans();
         app.MapPublishedPlan();
         app.MapPublishPlan();
