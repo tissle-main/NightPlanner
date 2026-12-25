@@ -23,6 +23,7 @@ internal sealed class DataSetWriter(AppDbContext thisDb)
         SELECT setval(pg_get_serial_sequence('observation_blocks', 'id'), (SELECT max(id) FROM observation_blocks));
         """;
     private const string CopyVisibilityWindowsSql = "COPY visibility_windows (target_id, night_id, start, \"end\") FROM STDIN (FORMAT BINARY)";
+    private static readonly TimeSpan CopyTimeout = TimeSpan.FromMinutes(10);
     #endregion
 
     #region Instance
@@ -35,6 +36,9 @@ internal sealed class DataSetWriter(AppDbContext thisDb)
     {
         NpgsqlConnection connection = (NpgsqlConnection)thisDb.Database.GetDbConnection();
         await using NpgsqlBinaryImporter importer = await connection.BeginBinaryImportAsync(CopyVisibilityWindowsSql, cancellationToken);
+
+        //The foreign keys of all the rows are checked when the copy ends. On a busy machine that takes longer than the default 30 seconds.
+        importer.Timeout = CopyTimeout;
         foreach(VisibilityWindow window in windows)
         {
             await importer.StartRowAsync(cancellationToken);
