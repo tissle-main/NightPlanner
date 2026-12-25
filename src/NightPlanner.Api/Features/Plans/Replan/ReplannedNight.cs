@@ -1,7 +1,6 @@
-using NightPlanner.Api.Features.Plans;
 using NightPlanner.Planning.Replanning;
 
-namespace NightPlanner.Api.Features.WeatherUpdates.Process;
+namespace NightPlanner.Api.Features.Plans.Replan;
 
 internal sealed record ReplannedNight(OpenedPlan Opened, NightRemoval Removal, NightRefill Refill, int Unchanged)
 {

@@ -1,4 +1,4 @@
-namespace NightPlanner.Api.Features.WeatherUpdates;
+namespace NightPlanner.Api.Features.Plans.Replan;
 
 internal sealed record ReplannedNightResponse(
     DateOnly Night,
