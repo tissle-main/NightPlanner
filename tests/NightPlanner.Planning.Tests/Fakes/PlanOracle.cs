@@ -1,3 +1,4 @@
+using NightPlanner.Domain.Moon;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Weather;
 using NightPlanner.Planning.Snapshots;
@@ -48,6 +49,15 @@ internal static class PlanOracle
             return after || before;
         }
     }
+    private static double Distance(double fromRa, double fromDec, double toRa, double toDec)
+    {
+        //The arccos formula of M11 as it is written. It is imprecise near zero, which the tolerance hides.
+        double dec1 = double.DegreesToRadians(fromDec);
+        double dec2 = double.DegreesToRadians(toDec);
+        double deltaRa = double.DegreesToRadians(fromRa - toRa);
+        double cosine = Math.Sin(dec1) * Math.Sin(dec2) + Math.Cos(dec1) * Math.Cos(dec2) * Math.Cos(deltaRa);
+        return double.RadiansToDegrees(Math.Acos(Math.Clamp(cosine, -1d, 1d)));
+    }
     private static double SlewMinutes(PlanningSnapshot snapshot, PlanningTelescope telescope, DraftAssignment assignment, DraftAssignment other)
     {
         int fromId = snapshot.Blocks.Single(b => b.Id == assignment.BlockId).TargetId;
@@ -57,14 +67,9 @@ internal static class PlanOracle
             return 0;
         }
 
-        //The arccos formula of M11 as it is written. It is imprecise near zero, which the tolerance hides.
         PlanningTarget from = snapshot.Targets.Single(t => t.Id == fromId);
         PlanningTarget to = snapshot.Targets.Single(t => t.Id == toId);
-        double dec1 = double.DegreesToRadians(from.DeclinationDeg);
-        double dec2 = double.DegreesToRadians(to.DeclinationDeg);
-        double deltaRa = double.DegreesToRadians(from.RightAscensionDeg - to.RightAscensionDeg);
-        double cosine = Math.Sin(dec1) * Math.Sin(dec2) + Math.Cos(dec1) * Math.Cos(dec2) * Math.Cos(deltaRa);
-        double distance = double.RadiansToDegrees(Math.Acos(Math.Clamp(cosine, -1d, 1d)));
+        double distance = Distance(from.RightAscensionDeg, from.DeclinationDeg, to.RightAscensionDeg, to.DeclinationDeg);
         return Math.Ceiling(distance / telescope.SlewRateDegPerMin - 1e-6) + telescope.SettleMinutes;
     }
     private static bool FitsBeside(
@@ -114,6 +119,44 @@ internal static class PlanOracle
         PlanningInstrument? instrument = telescope.InstalledInstruments.SingleOrDefault(i => i.Id == assignment.InstrumentId);
         return instrument is not null && block.RequiredCapabilities.All(c => instrument.Capabilities.Contains(c));
     }
+    private static bool HasMoon(PlanningSnapshot snapshot, PlanningBlock block, DraftAssignment assignment)
+    {
+        if(HasNoLimits(block))
+        {
+            return true;
+        }
+        PlanningTarget target = snapshot.Targets.Single(t => t.Id == block.TargetId);
+        for(DateTimeOffset minute = assignment.Start; minute < assignment.End; minute = minute.AddMinutes(1))
+        {
+            MoonHour? moon = snapshot.Moon.SingleOrDefault(m => m.Start <= minute && minute < m.Start.AddHours(1));
+            if(moon is null)
+            {
+                return false;
+            }
+            if(IsForbidden(moon))
+            {
+                return false;
+            }
+        }
+        return true;
+
+        static bool HasNoLimits(PlanningBlock block)
+        {
+            return block.MaxMoonIllumination is null && block.MinMoonDistanceDeg is null;
+        }
+
+        bool IsForbidden(MoonHour moon)
+        {
+            double distance = Distance(target.RightAscensionDeg, target.DeclinationDeg, moon.RightAscensionDeg, moon.DeclinationDeg);
+            bool tooBright = moon.Illumination > (block.MaxMoonIllumination ?? 100m);
+            bool tooClose = distance < (block.MinMoonDistanceDeg ?? 0d) - 1e-6;
+            return moon.IsUp && (tooBright || tooClose);
+        }
+    }
+    private static bool IsMaintained(PlanningSnapshot snapshot, DraftAssignment assignment)
+    {
+        return snapshot.MaintenanceWindows.Any(w => w.TelescopeId == assignment.TelescopeId && w.Start < assignment.End && assignment.Start < w.End);
+    }
 
     public static bool HasWeather(PlanningSnapshot snapshot, DraftAssignment assignment)
     {
@@ -158,6 +201,14 @@ internal static class PlanOracle
             return false;
         }
         if(!FollowsPredecessors(block, assignment, others))
+        {
+            return false;
+        }
+        if(IsMaintained(snapshot, assignment))
+        {
+            return false;
+        }
+        if(!HasMoon(snapshot, block, assignment))
         {
             return false;
         }

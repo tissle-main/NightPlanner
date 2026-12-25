@@ -1,7 +1,9 @@
 using CsCheck;
 using NightPlanner.Domain.Common;
+using NightPlanner.Domain.Moon;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.Programs;
+using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Targets;
 using NightPlanner.Domain.Weather;
 using NightPlanner.Planning.Snapshots;
@@ -49,6 +51,45 @@ internal static class RandomNights
         gen3: Gen.Int[30, 240]
     ).Array[1, 5];
 
+    private static readonly Gen<MoonHour?> MoonHour = Gen.Select(Gen.Int[0, 7], Gen.Int[0, 100], Gen.Int[0, 359], Gen.Int[-90, 90]).Select(
+        selector: static MoonHour?(int kind, int illumination, int rightAscension, int declination) =>
+        {
+            return kind == 0 ? null : Nights.MoonHour(0, isUp: kind > 2, illumination, rightAscension, declination);
+        }
+    );
+    private static readonly Gen<MaintenanceWindow> Maintenance = Gen.Select(Gen.Int[1, 2], Gen.Int[-60, 230], Gen.Int[5, 90]).Select(
+        selector: static MaintenanceWindow(int telescope, int start, int length) =>
+        {
+            return Nights.Maintenance(start, start + length, telescope);
+        }
+    );
+
+    public static Gen<(decimal? MaxIllumination, double? MinDistance)> MoonLimits { get; } = Gen.Select(
+        gen1: Gen.Int[0, 5],
+        gen2: Gen.Int[0, 100],
+        gen3: Gen.Int[20, 120]
+    ).Select(
+        selector: static (decimal? MaxIllumination, double? MinDistance)(int kind, int illumination, int distance) =>
+        {
+            return (kind is 0 or 1 ? illumination : null, kind is 1 or 2 ? distance : null);
+        }
+    );
+
+    private static readonly Gen<RandomSky> Sky = Gen.Select(
+        gen1: MoonHour.Array[Hours],
+        gen2: Maintenance.Array[0, 2],
+        gen3: MoonLimits.Array[7]
+    ).Select(
+        selector: static RandomSky(
+            MoonHour?[] moon,
+            MaintenanceWindow[] maintenance,
+            (decimal? MaxIllumination, double? MinDistance)[] limits
+        ) =>
+        {
+            return new RandomSky(moon.Index().Where(m => m.Item is not null).Select(m => At(m.Index, m.Item!)).ToList(), maintenance, limits);
+        }
+    );
+
     public static Gen<PlanningSnapshot> Snapshots { get; } = Gen.Select(
         gen1: Telescopes,
         gen2: Hour.Array[Hours],
@@ -56,7 +97,8 @@ internal static class RandomNights
         gen4: Gen.Int[0, 300].Array[Programs],
         gen5: Gen.Int[0, 14].SelectMany(Blocks),
         gen6: Gen.Int[-60, 90],
-        gen7: Coordinates
+        gen7: Coordinates,
+        gen8: Sky
     ).Select(
         selector: static PlanningSnapshot(
             PlanningTelescope[] telescopes,
@@ -65,7 +107,8 @@ internal static class RandomNights
             int[] quotas,
             PlanningBlock[] blocks,
             int now,
-            PlanningTarget[] targets
+            PlanningTarget[] targets,
+            RandomSky sky
         ) =>
         {
             //A short night with little time, so that every rule gets in the way of some blocks.
@@ -76,6 +119,8 @@ internal static class RandomNights
                 Telescopes: telescopes,
                 Targets: targets,
                 Weather: hours.Index().Where(h => h.Item is not null).Select(h => At(h.Index, h.Item!)).ToList(),
+                Moon: sky.Moon,
+                MaintenanceWindows: sky.Maintenance,
                 VisibilityWindows: windows.Select(
                     w => new VisibilityWindow(w.Target, nightId: 1, Nights.At(w.Start), Nights.At(w.Start + w.Length))
                 ).ToList(),
@@ -85,11 +130,15 @@ internal static class RandomNights
                         return new PlanningProgram(index + 1, (ProgramCategory)index, quota);
                     }
                 ).ToList(),
-                Blocks: blocks
+                Blocks: blocks.Select(sky.Limit).ToList()
             );
         }
     );
 
+    private static MoonHour At(int index, MoonHour hour)
+    {
+        return Nights.MoonHour(index, hour.IsUp, hour.Illumination, hour.RightAscensionDeg, hour.DeclinationDeg);
+    }
     private static WeatherForecastHour At(int index, WeatherForecastHour hour)
     {
         return Nights.Hour(index, hour.CloudCover, hour.Seeing, hour.Humidity, hour.WindSpeed);

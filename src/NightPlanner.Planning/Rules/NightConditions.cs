@@ -1,3 +1,5 @@
+using NightPlanner.Domain.Moon;
+using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Targets;
 using NightPlanner.Domain.Weather;
 using NightPlanner.Planning.Scoring;
@@ -14,6 +16,8 @@ internal sealed class NightConditions(PlanningSnapshot snapshot)
     );
     private readonly Dictionary<int, PlanningProgram> programs = snapshot.Programs.ToDictionary(p => p.Id);
     private readonly ILookup<int, VisibilityWindow> visibility = snapshot.VisibilityWindows.ToLookup(w => w.TargetId);
+    private readonly Dictionary<DateTimeOffset, MoonHour> moon = snapshot.Moon.ToDictionary(m => m.Start);
+    private readonly ILookup<int, MaintenanceWindow> maintenance = snapshot.MaintenanceWindows.ToLookup(w => w.TelescopeId);
 
     public PlanningSnapshot Snapshot { get; } = snapshot;
     public int NightMinutes { get; } = snapshot.Night.DurationMinutes;
@@ -101,5 +105,17 @@ internal sealed class NightConditions(PlanningSnapshot snapshot)
     public IEnumerable<VisibilityWindow> VisibilityOf(int targetId)
     {
         return this.visibility[targetId];
+    }
+    public SkyDirection DirectionOf(int targetId)
+    {
+        return this.directions[targetId];
+    }
+    public MoonHour? MoonAt(DateTimeOffset hour)
+    {
+        return this.moon.GetValueOrDefault(hour);
+    }
+    public IEnumerable<MaintenanceWindow> MaintenanceOf(int telescopeId)
+    {
+        return this.maintenance[telescopeId];
     }
 }

@@ -116,6 +116,35 @@ public sealed class ObservationBlockTests
     }
 
     [Test]
+    [Arguments(-1, null, ErrorCodes.ObMaxMoonIlluminationInvalid)]
+    [Arguments(101, null, ErrorCodes.ObMaxMoonIlluminationInvalid)]
+    [Arguments(null, -0.1, ErrorCodes.ObMinMoonDistanceInvalid)]
+    [Arguments(null, 180.1, ErrorCodes.ObMinMoonDistanceInvalid)]
+    public async Task Constructor_Throws_WhenMoonLimitIsOutOfRange(int? maxIllumination, double? minDistance, string expectedCode)
+    {
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            _ = new ObservationBlock(
+                programId: 1,
+                targetId: 1,
+                durationMinutes: 60,
+                requiredCapabilities: ["imaging"],
+                maxCloudCover: 30m,
+                maxSeeing: 1.2m,
+                earliestStart: null,
+                latestStart: null,
+                submittedAt: ObservationBlockFactory.SubmittedAt,
+                maxMoonIllumination: maxIllumination,
+                minMoonDistanceDeg: minDistance
+            );
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo(expectedCode);
+    }
+
+    [Test]
     public async Task Constructor_CreatesTimeCriticalBlock_WhenStartWindowIsSet()
     {
         //Arrange

@@ -15,13 +15,16 @@ public sealed class ObservationBlock(
     decimal maxSeeing,
     DateTimeOffset? earliestStart,
     DateTimeOffset? latestStart,
-    DateTimeOffset submittedAt
+    DateTimeOffset submittedAt,
+    decimal? maxMoonIllumination = null,
+    double? minMoonDistanceDeg = null
 )
 {
     #region Static
     public const int MinDurationMinutes = 5;
     public const int MaxDurationMinutes = 480;
     public const int MaxFailedAttempts = 3;
+    public const double MaxMoonDistanceDeg = 180d;
 
     private static readonly ObservationBlockStatus[] NotStarted = [ObservationBlockStatus.Pending, ObservationBlockStatus.Scheduled];
 
@@ -63,6 +66,22 @@ public sealed class ObservationBlock(
         }
         return latestStart;
     }
+    private static decimal? RequireMoonIllumination(decimal? value)
+    {
+        if(value is not decimal illumination)
+        {
+            return null;
+        }
+        return Guard.InRange(illumination, Limits.PercentMin, Limits.PercentMax, ErrorCodes.ObMaxMoonIlluminationInvalid, "Max Moon illumination");
+    }
+    private static double? RequireMoonDistance(double? value)
+    {
+        if(value is not double distance)
+        {
+            return null;
+        }
+        return Guard.InRange(distance, 0d, MaxMoonDistanceDeg, ErrorCodes.ObMinMoonDistanceInvalid, "Min Moon distance");
+    }
     public static ObservationBlock CreateTargetOfOpportunity(
         int targetId,
         int durationMinutes,
@@ -71,7 +90,9 @@ public sealed class ObservationBlock(
         decimal maxSeeing,
         DateTimeOffset windowStart,
         DateTimeOffset deadline,
-        DateTimeOffset submittedAt
+        DateTimeOffset submittedAt,
+        decimal? maxMoonIllumination = null,
+        double? minMoonDistanceDeg = null
     )
     {
         Guard.InRange(durationMinutes, MinDurationMinutes, MaxDurationMinutes, ErrorCodes.ObDurationInvalid, "Duration minutes");
@@ -92,7 +113,9 @@ public sealed class ObservationBlock(
             maxSeeing: maxSeeing,
             earliestStart: windowStart,
             latestStart: deadline.AddMinutes(-durationMinutes),
-            submittedAt: submittedAt
+            submittedAt: submittedAt,
+            maxMoonIllumination: maxMoonIllumination,
+            minMoonDistanceDeg: minMoonDistanceDeg
         );
 
         static bool IsTooShort(DateTimeOffset windowStart, DateTimeOffset deadline, int durationMinutes)
@@ -127,6 +150,8 @@ public sealed class ObservationBlock(
         name: "Max cloud cover"
     );
     public decimal MaxSeeing { get; private set; } = Guard.Positive(maxSeeing, ErrorCodes.ObMaxSeeingInvalid, "Max seeing");
+    public decimal? MaxMoonIllumination { get; private set; } = RequireMoonIllumination(maxMoonIllumination);
+    public double? MinMoonDistanceDeg { get; private set; } = RequireMoonDistance(minMoonDistanceDeg);
     public DateTimeOffset? EarliestStart { get; private set; } = RequireEarliestStart(earliestStart, latestStart);
     public DateTimeOffset? LatestStart { get; private set; } = RequireLatestStart(earliestStart, latestStart);
     public DateTimeOffset SubmittedAt { get; private set; } = Guard.UtcMinute(submittedAt, nameof(submittedAt));

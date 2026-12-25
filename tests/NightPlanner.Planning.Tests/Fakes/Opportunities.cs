@@ -16,9 +16,18 @@ internal static class Opportunities
         gen3: Gen.Int[0, 200],
         gen4: Gen.Int[1, 3],
         gen5: Gen.Int[0, 2],
-        gen6: Gen.Int[20, 60]
+        gen6: Gen.Int[20, 60],
+        gen7: RandomNights.MoonLimits
     ).Select(
-        selector: static PlanningBlock(int duration, int windowStart, int slack, int target, int capability, int cloud) =>
+        selector: static PlanningBlock(
+            int duration,
+            int windowStart,
+            int slack,
+            int target,
+            int capability,
+            int cloud,
+            (decimal? MaxIllumination, double? MinDistance) moon
+        ) =>
         {
             string required = capability == 0 ? "spectroscopy" : "imaging";
             PlanningBlock block = Block(FirstId, duration * 5, windowStart, windowStart + duration * 5 + slack, required);
@@ -26,6 +35,8 @@ internal static class Opportunities
             {
                 TargetId = target,
                 MaxCloudCover = cloud,
+                MaxMoonIllumination = moon.MaxIllumination,
+                MinMoonDistanceDeg = moon.MinDistance,
             };
         }
     );

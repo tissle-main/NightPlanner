@@ -20,9 +20,15 @@ public sealed record PlanningBlock(
 {
     public int? SeriesId { get; init; }
     public NightRange? Nights { get; init; }
+    public decimal? MaxMoonIllumination { get; init; }
+    public double? MinMoonDistanceDeg { get; init; }
     public bool IsTimeCritical
     {
         get => EarliestStart is not null || Nights is not null;
+    }
+    public bool HasMoonLimits
+    {
+        get => MaxMoonIllumination is not null || MinMoonDistanceDeg is not null;
     }
     public bool IsTargetOfOpportunity
     {

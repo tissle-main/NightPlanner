@@ -21,6 +21,14 @@ public static class ErrorCodes
     public const string InstrumentNameInvalid = "instrument_name_invalid";
     public const string InstrumentOtherSite = "instrument_other_site";
     public const string IntervalEmpty = "interval_empty";
+    public const string MaintenanceInPast = "maintenance_in_past";
+    public const string MaintenanceObservationRunning = "maintenance_observation_running";
+    public const string MaintenanceTooLong = "maintenance_too_long";
+    public const string MoonDeclinationInvalid = "moon_declination_invalid";
+    public const string MoonHourMismatch = "moon_hour_mismatch";
+    public const string MoonHourNotAligned = "moon_hour_not_aligned";
+    public const string MoonIlluminationInvalid = "moon_illumination_invalid";
+    public const string MoonRightAscensionInvalid = "moon_right_ascension_invalid";
     public const string NightEnded = "night_ended";
     public const string NightNotStarted = "night_not_started";
     public const string ObCapabilityInvalid = "ob_capability_invalid";
@@ -29,7 +37,9 @@ public static class ErrorCodes
     public const string ObInvalidTransition = "ob_invalid_transition";
     public const string ObIntervalNotPassed = "ob_interval_not_passed";
     public const string ObMaxCloudCoverInvalid = "ob_max_cloud_cover_invalid";
+    public const string ObMaxMoonIlluminationInvalid = "ob_max_moon_illumination_invalid";
     public const string ObMaxSeeingInvalid = "ob_max_seeing_invalid";
+    public const string ObMinMoonDistanceInvalid = "ob_min_moon_distance_invalid";
     public const string ObNoCapableInstrument = "ob_no_capable_instrument";
     public const string ObNotInSeries = "ob_not_in_series";
     public const string ObPredecessorIncomplete = "ob_predecessor_incomplete";
@@ -60,6 +70,7 @@ public static class ErrorCodes
     public const string TargetNameInvalid = "target_name_invalid";
     public const string TargetRightAscensionInvalid = "target_right_ascension_invalid";
     public const string TelescopeChangeOverInvalid = "telescope_change_over_invalid";
+    public const string TelescopeInMaintenance = "telescope_in_maintenance";
     public const string TelescopeNameInvalid = "telescope_name_invalid";
     public const string TelescopeBusy = "telescope_busy";
     public const string TelescopeOtherSite = "telescope_other_site";
