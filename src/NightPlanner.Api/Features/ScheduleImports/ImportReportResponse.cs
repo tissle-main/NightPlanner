@@ -1,4 +1,4 @@
-namespace NightPlanner.Api.Features.ScheduleImports.Validate;
+namespace NightPlanner.Api.Features.ScheduleImports;
 
 internal sealed record ImportReportResponse(
     int RecordCount,

@@ -9,10 +9,19 @@ public sealed class UtilizationReportTests
 
     private static readonly TelescopeNight[] Nights =
     [
-        new(SiteId: 2, TelescopeId: 3, Sunday, NightMinutes: 500, ClosedMinutes: 500, CompletedMinutes: 0, ScheduledMinutes: 0),
-        new(SiteId: 1, TelescopeId: 2, Sunday, NightMinutes: 600, ClosedMinutes: 100, CompletedMinutes: 200, ScheduledMinutes: 0),
-        new(SiteId: 1, TelescopeId: 1, Sunday, NightMinutes: 600, ClosedMinutes: 100, CompletedMinutes: 50, ScheduledMinutes: 0),
-        new(SiteId: 1, TelescopeId: 1, Sunday.AddDays(1), NightMinutes: 540, ClosedMinutes: 40, CompletedMinutes: 0, ScheduledMinutes: 300),
+        new(SiteId: 2, TelescopeId: 3, Sunday, NightMinutes: 500, ClosedMinutes: 500, CompletedMinutes: 0, ScheduledMinutes: 0, ArchivedMinutes: 0),
+        new(SiteId: 1, TelescopeId: 2, Sunday, NightMinutes: 600, ClosedMinutes: 100, CompletedMinutes: 200, ScheduledMinutes: 0, ArchivedMinutes: 0),
+        new(SiteId: 1, TelescopeId: 1, Sunday, NightMinutes: 600, ClosedMinutes: 100, CompletedMinutes: 50, ScheduledMinutes: 0, ArchivedMinutes: 0),
+        new(
+            SiteId: 1,
+            TelescopeId: 1,
+            Date: Sunday.AddDays(1),
+            NightMinutes: 540,
+            ClosedMinutes: 40,
+            CompletedMinutes: 0,
+            ScheduledMinutes: 300,
+            ArchivedMinutes: 0
+        ),
     ];
     #endregion
 
@@ -34,7 +43,8 @@ public sealed class UtilizationReportTests
                     NightMinutes: 1140,
                     ClosedMinutes: 140,
                     CompletedMinutes: 50,
-                    ScheduledMinutes: 300
+                    ScheduledMinutes: 300,
+                    ArchivedMinutes: 0
                 ),
                 new UtilizationRow(
                     SiteId: 1,
@@ -43,7 +53,8 @@ public sealed class UtilizationReportTests
                     NightMinutes: 600,
                     ClosedMinutes: 100,
                     CompletedMinutes: 200,
-                    ScheduledMinutes: 0
+                    ScheduledMinutes: 0,
+                    ArchivedMinutes: 0
                 ),
                 new UtilizationRow(
                     SiteId: 2,
@@ -52,7 +63,8 @@ public sealed class UtilizationReportTests
                     NightMinutes: 500,
                     ClosedMinutes: 500,
                     CompletedMinutes: 0,
-                    ScheduledMinutes: 0
+                    ScheduledMinutes: 0,
+                    ArchivedMinutes: 0
                 ),
             ],
             ordering: TUnit.Assertions.Enums.CollectionOrdering.Matching
@@ -77,7 +89,8 @@ public sealed class UtilizationReportTests
                     NightMinutes: 1740,
                     ClosedMinutes: 240,
                     CompletedMinutes: 250,
-                    ScheduledMinutes: 300
+                    ScheduledMinutes: 300,
+                    ArchivedMinutes: 0
                 ),
                 new UtilizationRow(
                     SiteId: 2,
@@ -86,7 +99,8 @@ public sealed class UtilizationReportTests
                     NightMinutes: 500,
                     ClosedMinutes: 500,
                     CompletedMinutes: 0,
-                    ScheduledMinutes: 0
+                    ScheduledMinutes: 0,
+                    ArchivedMinutes: 0
                 ),
             ],
             ordering: TUnit.Assertions.Enums.CollectionOrdering.Matching
@@ -110,7 +124,8 @@ public sealed class UtilizationReportTests
                     NightMinutes: 1700,
                     ClosedMinutes: 700,
                     CompletedMinutes: 250,
-                    ScheduledMinutes: 0
+                    ScheduledMinutes: 0,
+                    ArchivedMinutes: 0
                 ),
                 new UtilizationRow(
                     SiteId: null,
@@ -119,11 +134,26 @@ public sealed class UtilizationReportTests
                     NightMinutes: 540,
                     ClosedMinutes: 40,
                     CompletedMinutes: 0,
-                    ScheduledMinutes: 300
+                    ScheduledMinutes: 300,
+                    ArchivedMinutes: 0
                 ),
             ],
             ordering: TUnit.Assertions.Enums.CollectionOrdering.Matching
         );
+    }
+
+    [Test]
+    public async Task Build_AddsArchivedMinutes_ToUtilization(CancellationToken cancellationToken)
+    {
+        //Arrange
+        TelescopeNight[] nights = [Nights[2] with { ArchivedMinutes = 100 }, Nights[3] with { ArchivedMinutes = 50 }];
+
+        //Act
+        UtilizationRow row = UtilizationReport.Build(nights, UtilizationGrouping.Telescope).Single();
+
+        //Assert
+        await Assert.That(row.ArchivedMinutes).IsEqualTo(150);
+        await Assert.That(row.Utilization).IsEqualTo(0.5m);
     }
 
     [Test]

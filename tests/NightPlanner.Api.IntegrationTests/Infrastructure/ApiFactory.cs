@@ -22,6 +22,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncInitializ
     public TimeSpan RetryDelay { get; init; } = TimeSpan.Zero;
     public ILoggerProvider? Logs { get; init; }
     public TimeProvider? Time { get; init; }
+    public string ImportsDirectory { get; } = Path.Combine(Path.GetTempPath(), $"nightplanner-tests-{Guid.NewGuid()}");
 
     private string ConnectionString
     {
@@ -49,6 +50,19 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncInitializ
     #endregion
 
     #region Base
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if(HasImports())
+        {
+            Directory.Delete(ImportsDirectory, recursive: true);
+        }
+
+        bool HasImports()
+        {
+            return disposing && Directory.Exists(ImportsDirectory);
+        }
+    }
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -57,6 +71,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncInitializ
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.UseSetting("Jobs:Enabled", RunsJobs.ToString());
         builder.UseSetting("Jobs:RetryDelay", RetryDelay.ToString());
+        builder.UseSetting("Imports:Directory", ImportsDirectory);
         if(Logs is not null)
         {
             builder.ConfigureLogging(logging =>

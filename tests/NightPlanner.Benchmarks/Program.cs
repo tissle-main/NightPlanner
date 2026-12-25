@@ -26,4 +26,9 @@ if(args is ["compare-consortium"])
     await ConsortiumComparison.PrintAsync(Console.Out);
     return;
 }
+if(args is ["generate-import", string path, string schedule])
+{
+    await ImportFile.WriteAsync(path, schedule);
+    return;
+}
 BenchmarkSwitcher.FromAssembly(typeof(PlanningBenchmarks).Assembly).Run(args);

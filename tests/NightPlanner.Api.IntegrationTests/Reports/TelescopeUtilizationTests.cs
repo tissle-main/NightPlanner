@@ -142,6 +142,7 @@ public sealed class TelescopeUtilizationTests(ApiFactory thisFactory)
                 ClosedMinutes: 0,
                 CompletedMinutes: 60,
                 ScheduledMinutes: 60,
+                ArchivedMinutes: 0,
                 Utilization: 0.5m
             )
         );
@@ -154,6 +155,7 @@ public sealed class TelescopeUtilizationTests(ApiFactory thisFactory)
                 ClosedMinutes: 60,
                 CompletedMinutes: 45,
                 ScheduledMinutes: 0,
+                ArchivedMinutes: 0,
                 Utilization: 0.25m
             )
         );
@@ -166,6 +168,7 @@ public sealed class TelescopeUtilizationTests(ApiFactory thisFactory)
                 ClosedMinutes: 60,
                 CompletedMinutes: 105,
                 ScheduledMinutes: 60,
+                ArchivedMinutes: 0,
                 Utilization: 0.3929m
             )
         );
@@ -198,6 +201,7 @@ public sealed class TelescopeUtilizationTests(ApiFactory thisFactory)
                 ClosedMinutes: 0,
                 CompletedMinutes: 0,
                 ScheduledMinutes: 0,
+                ArchivedMinutes: 0,
                 Utilization: 0m
             )
         );
@@ -210,6 +214,7 @@ public sealed class TelescopeUtilizationTests(ApiFactory thisFactory)
                 ClosedMinutes: NightMinutes,
                 CompletedMinutes: 0,
                 ScheduledMinutes: 0,
+                ArchivedMinutes: 0,
                 Utilization: null
             )
         );

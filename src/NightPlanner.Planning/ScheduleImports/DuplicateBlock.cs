@@ -1,3 +1,3 @@
 namespace NightPlanner.Planning.ScheduleImports;
 
-public sealed record DuplicateBlock(int BlockId, IReadOnlyList<int> Records);
+public sealed record DuplicateBlock(int BlockId, int RecordCount, IReadOnlyList<int> Records);

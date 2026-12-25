@@ -72,6 +72,35 @@ internal sealed class TelescopeUtilizationReader(AppDbContext thisDb)
         var minutes = await query.ToListAsync(cancellationToken);
         return minutes.ToDictionary(m => (m.NightId, m.TelescopeId), m => new ObservedMinutes(m.Completed, m.Scheduled));
     }
+    private async Task<Dictionary<(int NightId, int TelescopeId), int>> LoadArchivedAsync(
+        IQueryable<Night> nights,
+        CancellationToken cancellationToken
+    )
+    {
+        //Like a completed block, an archived one belongs to the night in which it started.
+        var telescopes = nights.Join(
+            inner: thisDb.Telescopes,
+            outerKeySelector: n => n.SiteId,
+            innerKeySelector: t => t.SiteId,
+            resultSelector: static (night, telescope) => new { Night = night, TelescopeId = telescope.Id }
+        );
+        var archived = telescopes.SelectMany(
+            collectionSelector: x => thisDb.ArchivedAssignments.Where(
+                a => a.TelescopeId == x.TelescopeId && a.Start >= x.Night.Start && a.Start < x.Night.End
+            ),
+            resultSelector: static (x, assignment) => new
+            {
+                NightId = x.Night.Id,
+                x.TelescopeId,
+                Minutes = (assignment.End - assignment.Start).TotalMinutes,
+            }
+        );
+        var query = archived.GroupBy(a => new { a.NightId, a.TelescopeId }).Select(
+            g => new { g.Key.NightId, g.Key.TelescopeId, Minutes = g.Sum(a => a.Minutes) }
+        );
+        var minutes = await query.ToListAsync(cancellationToken);
+        return minutes.ToDictionary(m => (m.NightId, m.TelescopeId), m => (int)m.Minutes);
+    }
     public async Task<List<TelescopeNight>> ReadAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         //One snapshot for all queries: otherwise a plan could be combined with a forecast that has already replaced it.
@@ -85,6 +114,7 @@ internal sealed class TelescopeUtilizationReader(AppDbContext thisDb)
         ILookup<int, int> telescopesBySite = telescopes.ToLookup(t => t.SiteId, t => t.Id);
         ILookup<int, WeatherForecastHour> forecast = await LoadForecastAsync(requested, cancellationToken);
         Dictionary<(int NightId, int TelescopeId), ObservedMinutes> observed = await LoadObservedAsync(requested, cancellationToken);
+        Dictionary<(int NightId, int TelescopeId), int> archived = await LoadArchivedAsync(requested, cancellationToken);
 
         List<TelescopeNight> result = [];
         foreach(var night in nights)
@@ -101,7 +131,8 @@ internal sealed class TelescopeUtilizationReader(AppDbContext thisDb)
                     NightMinutes: interval.DurationMinutes,
                     ClosedMinutes: closedMinutes,
                     CompletedMinutes: minutes.Completed,
-                    ScheduledMinutes: minutes.Scheduled
+                    ScheduledMinutes: minutes.Scheduled,
+                    ArchivedMinutes: archived.GetValueOrDefault((night.Id, telescopeId))
                 ));
             }
         }

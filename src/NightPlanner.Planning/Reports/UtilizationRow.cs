@@ -7,7 +7,8 @@ public sealed record UtilizationRow(
     int NightMinutes,
     int ClosedMinutes,
     int CompletedMinutes,
-    int ScheduledMinutes
+    int ScheduledMinutes,
+    int ArchivedMinutes
 )
 {
     public decimal? Utilization
@@ -15,7 +16,7 @@ public sealed record UtilizationRow(
         get
         {
             int openMinutes = NightMinutes - ClosedMinutes;
-            return openMinutes == 0 ? null : (decimal)(CompletedMinutes + ScheduledMinutes) / openMinutes;
+            return openMinutes == 0 ? null : (decimal)(CompletedMinutes + ScheduledMinutes + ArchivedMinutes) / openMinutes;
         }
     }
 }

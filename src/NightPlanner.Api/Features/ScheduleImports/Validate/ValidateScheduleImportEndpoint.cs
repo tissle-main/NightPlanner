@@ -25,7 +25,7 @@ internal static class ValidateScheduleImportEndpoint
         List<ImportRecord> records = [];
         await foreach(ImportedRecord? item in JsonSerializer.DeserializeAsyncEnumerable<ImportedRecord>(body, options, cancellationToken))
         {
-            records.Add(new ImportRecord(records.Count, item?.ObId, item?.TelescopeId, item?.InstrumentId, item?.Start, item?.End));
+            records.Add(ImportedRecord.ToRecord(item, records.Count));
             if(records.Count > MaxRecords)
             {
                 //One extra record is enough to reject the import, the rest is not read.

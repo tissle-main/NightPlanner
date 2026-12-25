@@ -2,34 +2,21 @@ namespace NightPlanner.Planning.ScheduleImports;
 
 internal static class OverlapSearch
 {
-    private static IEnumerable<ArraySegment<ImportedAssignment>> GroupsOf(ImportedAssignment[] sorted, Func<ImportedAssignment, int> keyOf)
-    {
-        int start = 0;
-        for(int i = 1; i <= sorted.Length; i++)
-        {
-            if(IsGroupEnd(i))
-            {
-                yield return new ArraySegment<ImportedAssignment>(sorted, start, i - start);
-                start = i;
-            }
-        }
-
-        bool IsGroupEnd(int index)
-        {
-            return index == sorted.Length || keyOf(sorted[index]) != keyOf(sorted[start]);
-        }
-    }
-    private static long Count(IReadOnlyList<ImportedAssignment> byStart)
+    private static long Count(ArraySegment<ImportedAssignment> byStart)
     {
         //Every earlier assignment overlaps the current one unless it has already ended. Whatever has ended by the start of the
         //current one also started before it, so counting the ends is enough and no pair is looked at.
-        DateTimeOffset[] ends = byStart.Select(a => a.End).ToArray();
+        long[] ends = new long[byStart.Count];
+        for(int i = 0; i < byStart.Count; i++)
+        {
+            ends[i] = byStart[i].EndTicks;
+        }
         Array.Sort(ends);
         long total = 0;
         int ended = 0;
         for(int i = 0; i < byStart.Count; i++)
         {
-            while(HasEndedBy(byStart[i].Start))
+            while(HasEndedBy(byStart[i].Start.UtcTicks))
             {
                 ended++;
             }
@@ -37,16 +24,17 @@ internal static class OverlapSearch
         }
         return total;
 
-        bool HasEndedBy(DateTimeOffset moment)
+        bool HasEndedBy(long moment)
         {
             return ended < ends.Length && ends[ended] <= moment;
         }
     }
-    private static long CountAcrossTelescopes(IReadOnlyList<ImportedAssignment> byStart)
+    private static long CountOnSameTelescope(ArraySegment<ImportedAssignment> assignments)
     {
-        //Grouping keeps the order by start inside each group.
-        long sameTelescope = byStart.GroupBy(a => a.TelescopeId).Sum(g => Count(g.ToList()));
-        return Count(byStart) - sameTelescope;
+        //One more sort instead of a copy per telescope: with a single instrument the copies would take as much memory as the import.
+        assignments.AsSpan().Sort(ImportOrder.ByInstrumentAndTelescope);
+        IEnumerable<ArraySegment<ImportedAssignment>> instruments = ImportGroups.Of(assignments, a => a.InstrumentId);
+        return instruments.SelectMany(i => ImportGroups.Of(i, a => a.TelescopeId)).Sum(t => Count(t));
     }
     private static IEnumerable<Overlap> List(ArraySegment<ImportedAssignment> byStart)
     {
@@ -93,20 +81,20 @@ internal static class OverlapSearch
             return later < byStart.Count && byStart[later].Start < byStart[earlier].End;
         }
     }
-    public static Excerpt<Overlap> OnTelescopes(IReadOnlyList<ImportedAssignment> assignments, int limit)
+    public static Excerpt<Overlap> OnTelescopes(ArraySegment<ImportedAssignment> assignments, int limit)
     {
-        ImportedAssignment[] sorted = assignments.ToArray();
-        Array.Sort(sorted, ImportOrder.ByTelescope);
-        List<ArraySegment<ImportedAssignment>> telescopes = GroupsOf(sorted, a => a.TelescopeId).ToList();
+        //Sorts in place, here and below: a copy of a million records would take another 32 MB.
+        assignments.AsSpan().Sort(ImportOrder.ByTelescope);
+        List<ArraySegment<ImportedAssignment>> telescopes = ImportGroups.Of(assignments, a => a.TelescopeId).ToList();
         return new Excerpt<Overlap>(telescopes.Sum(t => Count(t)), telescopes.SelectMany(List).Take(limit).ToList());
     }
-    public static Excerpt<Overlap> OfInstruments(IReadOnlyList<ImportedAssignment> assignments, int limit)
+    public static Excerpt<Overlap> OfInstruments(ArraySegment<ImportedAssignment> assignments, int limit)
     {
-        ImportedAssignment[] sorted = assignments.ToArray();
-        Array.Sort(sorted, ImportOrder.ByInstrument);
-        List<ArraySegment<ImportedAssignment>> instruments = GroupsOf(sorted, a => a.InstrumentId).ToList();
+        long sameTelescope = CountOnSameTelescope(assignments);
+        assignments.AsSpan().Sort(ImportOrder.ByInstrument);
+        List<ArraySegment<ImportedAssignment>> instruments = ImportGroups.Of(assignments, a => a.InstrumentId).ToList();
         return new Excerpt<Overlap>(
-            Total: instruments.Sum(i => CountAcrossTelescopes(i)),
+            Total: instruments.Sum(i => Count(i)) - sameTelescope,
             Items: instruments.SelectMany(ListAcrossTelescopes).Take(limit).ToList()
         );
     }
