@@ -1,30 +1,25 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using NightPlanner.Api.Infrastructure;
 using NightPlanner.Api.Infrastructure.Observability;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.Nights;
-using NightPlanner.Domain.Plans;
 using NightPlanner.Domain.Sites;
 using NightPlanner.Planning;
 using NightPlanner.Planning.Snapshots;
-using Npgsql;
-using NpgsqlTypes;
 
 namespace NightPlanner.Api.Features.Plans.BuildDraft;
 
 internal sealed partial class BuildDraftHandler(
     AppDbContext thisDb,
     PlanningSnapshotLoader thisLoader,
+    DraftWriter thisWriter,
     PlanningMetrics thisMetrics,
     TimeProvider thisTimeProvider,
     ILogger<BuildDraftHandler> thisLogger
 )
 {
     #region Static
-    private const string CopyUnscheduledSql = "COPY unscheduled_plan_blocks (plan_id, observation_block_id, reason) FROM STDIN (FORMAT BINARY)";
-
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Built draft {PlanId} for night {NightId} with {Strategy}, order optimized: {OrderOptimized}: "
@@ -55,38 +50,12 @@ internal sealed partial class BuildDraftHandler(
         await transaction.CommitAsync(cancellationToken);
         return snapshot;
     }
-    private async Task CopyUnscheduledAsync(Guid planId, IReadOnlyList<UnscheduledBlock> unscheduled, CancellationToken cancellationToken)
+    private async Task<Guid> SaveAsync(int nightId, string strategy, NightPlanDraft draft, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        NpgsqlConnection connection = (NpgsqlConnection)thisDb.Database.GetDbConnection();
-        await using NpgsqlBinaryImporter importer = await connection.BeginBinaryImportAsync(CopyUnscheduledSql, cancellationToken);
-        foreach(UnscheduledBlock block in unscheduled)
-        {
-            await importer.StartRowAsync(cancellationToken);
-            await importer.WriteAsync(planId, NpgsqlDbType.Uuid, cancellationToken);
-            await importer.WriteAsync(block.BlockId, NpgsqlDbType.Integer, cancellationToken);
-            await importer.WriteAsync(block.Reason, NpgsqlDbType.Varchar, cancellationToken);
-        }
-        await importer.CompleteAsync(cancellationToken);
-    }
-    private async Task<Guid> SaveAsync(
-        int nightId,
-        string strategy,
-        NightPlanDraft draft,
-        DateTimeOffset now,
-        CancellationToken cancellationToken
-    )
-    {
-        NightPlan plan = new(nightId, now.ToWholeMinute(), strategy);
-        foreach(DraftAssignment assignment in draft.Assignments)
-        {
-            plan.Assign(assignment.BlockId, assignment.TelescopeId, assignment.InstrumentId, assignment.Start, assignment.End);
-        }
         await using IDbContextTransaction transaction = await thisDb.Database.BeginTransactionAsync(cancellationToken);
-        thisDb.NightPlans.Add(plan);
-        await thisDb.SaveChangesAsync(cancellationToken);
-        await CopyUnscheduledAsync(plan.Id, draft.Unscheduled, cancellationToken);
+        Guid planId = await thisWriter.WriteAsync(nightId, strategy, draft, now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return plan.Id;
+        return planId;
     }
     public async Task<BuiltDraft> HandleAsync(Site site, Night night, string strategy, bool optimizeOrder, CancellationToken cancellationToken)
     {
@@ -99,7 +68,7 @@ internal sealed partial class BuildDraftHandler(
         TimeSpan elapsed = thisTimeProvider.GetElapsedTime(started);
 
         Guid planId = await SaveAsync(night.Id, strategy, draft, now, cancellationToken);
-        thisMetrics.RecordPlanned(elapsed, strategy, optimizeOrder);
+        thisMetrics.RecordPlanned(elapsed, strategy, optimizeOrder, sites: 1);
         LogBuilt(
             logger: thisLogger,
             planId: planId,

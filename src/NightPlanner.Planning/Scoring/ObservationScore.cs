@@ -29,6 +29,10 @@ public static class ObservationScore
     {
         //Whole score-minutes are summed first, so the total does not depend on the order of the blocks.
         long scoreMinutes = blocks.Sum(b => (long)b.Score * b.DurationMinutes);
+        return ValueOf(scoreMinutes);
+    }
+    public static decimal ValueOf(long scoreMinutes)
+    {
         return scoreMinutes / MinutesPerHour;
     }
 }

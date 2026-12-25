@@ -36,6 +36,11 @@ public static class NightPlanChecker
     {
         return RuleSet.Standard.Check(PlanState.Of(new NightConditions(snapshot), assignments));
     }
+    public static IReadOnlyList<RuleViolation> CheckConfiguration(PlanningSnapshot snapshot, IReadOnlyList<DraftAssignment> published)
+    {
+        //The assignments do not change, so a new configuration can only break the rule about the installed instrument.
+        return Check(snapshot, published).Where(v => v.Rule == RuleCodes.InstalledInstrument).ToList();
+    }
     public static IReadOnlyList<RuleViolation> CheckChange(
         PlanningSnapshot snapshot,
         IReadOnlyList<DraftAssignment> published,

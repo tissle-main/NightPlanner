@@ -8,7 +8,7 @@ internal sealed class InstalledInstrumentRule : StartRule
     #region Base
     public override string Code
     {
-        get => "I5";
+        get => RuleCodes.InstalledInstrument;
     }
     public override string? UnscheduledReason
     {

@@ -13,15 +13,16 @@ internal sealed class PlanningMetrics(IMeterFactory meterFactory)
     private readonly Histogram<double> duration = meterFactory.Create(MeterName).CreateHistogram<double>(
         name: DurationName,
         unit: "s",
-        description: "Time to build a night plan from loaded data."
+        description: "Time to build the plans of a night from loaded data, for one or several sites."
     );
 
-    public void RecordPlanned(TimeSpan elapsed, string strategy, bool orderOptimized)
+    public void RecordPlanned(TimeSpan elapsed, string strategy, bool orderOptimized, int sites)
     {
         this.duration.Record(
             value: elapsed.TotalSeconds,
             tag1: new KeyValuePair<string, object?>("strategy", strategy),
-            tag2: new KeyValuePair<string, object?>("order_optimized", orderOptimized)
+            tag2: new KeyValuePair<string, object?>("order_optimized", orderOptimized),
+            tag3: new KeyValuePair<string, object?>("sites", sites)
         );
     }
     #endregion

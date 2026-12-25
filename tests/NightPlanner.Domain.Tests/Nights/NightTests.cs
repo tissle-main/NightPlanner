@@ -166,6 +166,53 @@ public sealed class NightTests
     }
 
     [Test]
+    public async Task Reconfigure_KeepsMovesAddsAndRemovesInstruments()
+    {
+        //Arrange
+        Night night = CreateNight();
+        Telescope first = CreateTelescope(1, ports: 2);
+        Telescope second = CreateTelescope(2, ports: 2);
+        Instrument kept = CreateInstrument(10, first);
+        Instrument moved = CreateInstrument(11, first, second);
+        Instrument removed = CreateInstrument(12, second);
+        Instrument added = CreateInstrument(13, second);
+        night.Install(kept, first);
+        night.Install(moved, first);
+        night.Install(removed, second);
+        InstrumentInstallation movedInstallation = night.Installations.Single(i => i.InstrumentId == moved.Id);
+
+        //Act
+        night.Reconfigure([(kept, first), (moved, second), (added, second)]);
+
+        //Assert
+        IEnumerable<string> installed = night.Installations.OrderBy(i => i.InstrumentId).Select(i => $"{i.InstrumentId}@{i.TelescopeId}");
+        await Assert.That(string.Join(' ', installed)).IsEqualTo("10@1 11@2 13@2");
+        await Assert.That(night.Installations.Contains(movedInstallation)).IsTrue();
+    }
+
+    [Test]
+    public async Task Reconfigure_ChangesNothing_WhenConfigurationIsWrong()
+    {
+        //Arrange
+        Night night = CreateNight();
+        Telescope telescope = CreateTelescope(1);
+        Instrument current = CreateInstrument(10, telescope);
+        night.Install(current, telescope);
+        Instrument first = CreateInstrument(11, telescope);
+        Instrument second = CreateInstrument(12, telescope);
+
+        //Act
+        DomainException exception = Assert.Throws<DomainException>(void() =>
+        {
+            night.Reconfigure([(first, telescope), (second, telescope)]);
+        });
+
+        //Assert
+        await Assert.That(exception.Code).IsEqualTo(ErrorCodes.TelescopePortsExhausted);
+        await Assert.That(night.Installations.Single().InstrumentId).IsEqualTo(current.Id);
+    }
+
+    [Test]
     [Arguments(-1, true)]
     [Arguments(0, false)]
     [Arguments(1, false)]

@@ -3,6 +3,8 @@ using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Plans;
 using NightPlanner.Domain.Sites;
+using NightPlanner.Planning.Configuration;
+using NightPlanner.Planning.Consortium;
 using NightPlanner.Planning.Forecasting;
 using NightPlanner.Planning.Snapshots;
 using NightPlanner.Planning.Strategies;
@@ -79,6 +81,32 @@ internal static class MediumNight
         Night night = data.Nights.Single(n => n.SiteId == siteId && n.Date == GenerationOptions.DefaultDate.AddDays(nightsAhead));
         IEnumerable<ObservationBlock> pending = data.ObservationBlocks.Where(b => b.Status == ObservationBlockStatus.Pending && b.SeriesId is null);
         return Create(night, pending.Select(b => ToBlock(site, b)).ToList());
+    }
+    public static IReadOnlyList<SiteSnapshot> Consortium(int nightsAhead)
+    {
+        return Data.Value.Sites.Select(s => new SiteSnapshot(s.Id, Snapshot(s.Id, nightsAhead))).ToList();
+    }
+    public static (IReadOnlyList<TelescopePorts> Telescopes, IReadOnlyList<PlanningSnapshot> Sites) PossibleConfigurations(int nightsAhead)
+    {
+        DataSet data = Data.Value;
+        return (data.Telescopes.Select(t => new TelescopePorts(t.Id, t.Ports)).ToList(), Consortium(nightsAhead).Select(ToPossible).ToList());
+
+        PlanningSnapshot ToPossible(SiteSnapshot site)
+        {
+            return site.Snapshot with
+            {
+                Telescopes = site.Snapshot.Telescopes.Select(WithCompatible).ToList(),
+            };
+        }
+
+        PlanningTelescope WithCompatible(PlanningTelescope telescope)
+        {
+            IEnumerable<Instrument> compatible = data.Instruments.Where(i => i.IsCompatibleWith(telescope.Id));
+            return telescope with
+            {
+                InstalledInstruments = compatible.Select(i => new PlanningInstrument(i.Id, i.Capabilities)).ToList(),
+            };
+        }
     }
     public static ForecastInput Horizon(int firstNight, int nights, bool fairness, string strategy = PlanningStrategies.Default)
     {

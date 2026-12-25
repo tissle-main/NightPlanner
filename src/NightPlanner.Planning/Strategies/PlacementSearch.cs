@@ -5,18 +5,26 @@ namespace NightPlanner.Planning.Strategies;
 
 internal sealed class PlacementSearch(RuleSet thisRules, PlanState thisPlan)
 {
-    private readonly Dictionary<int, IReadOnlyList<SlotStarts>> possibleStarts = [];
+    private Dictionary<int, IReadOnlyList<SlotStarts>> KnownStarts { get; init; } = [];
 
+    public PlacementSearch For(PlanState plan)
+    {
+        //For another plan of the same night with the same weather, visibility and instruments: what is already found stays valid.
+        return new PlacementSearch(thisRules, plan)
+        {
+            KnownStarts = KnownStarts,
+        };
+    }
     public IReadOnlyList<SlotStarts> PossibleStarts(PlanningBlock block)
     {
         //Weather, visibility and the other conditions do not change while the plan is being filled.
-        if(!this.possibleStarts.TryGetValue(block.Id, out IReadOnlyList<SlotStarts>? possible))
+        if(!KnownStarts.TryGetValue(block.Id, out IReadOnlyList<SlotStarts>? possible))
         {
             IEnumerable<SlotStarts> restricted = thisPlan.Conditions.Slots.Select(
                 s => new SlotStarts(s, thisRules.RestrictByConditions(block, s, thisPlan))
             );
             possible = restricted.Where(s => !s.Starts.IsEmpty).ToList();
-            this.possibleStarts.Add(block.Id, possible);
+            KnownStarts.Add(block.Id, possible);
         }
         return possible;
     }

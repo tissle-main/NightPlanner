@@ -9,27 +9,12 @@ using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.Plans;
 using NightPlanner.Domain.Sites;
-using NightPlanner.Planning;
 using NightPlanner.Planning.Strategies;
 
 namespace NightPlanner.Api.Features.Plans.BuildDraft;
 
 internal static class BuildDraftEndpoint
 {
-    private static OrderOptimizationResponse? ToResponse(OrderOptimization? optimization)
-    {
-        if(optimization is null)
-        {
-            return null;
-        }
-        return new OrderOptimizationResponse(
-            OverheadMinutesBefore: optimization.OverheadMinutesBefore,
-            OverheadMinutesReordered: optimization.OverheadMinutesReordered,
-            OverheadMinutesAfter: optimization.OverheadMinutesAfter,
-            PlanValueBefore: decimal.Round(optimization.PlanValueBefore, 2),
-            PlanValueAfter: decimal.Round(optimization.PlanValueAfter, 2)
-        );
-    }
     private static async Task<Results<Created<PlanResponse>, ProblemHttpResult>> BuildAsync(
         int siteId,
         DateOnly date,
@@ -69,7 +54,7 @@ internal static class BuildDraftEndpoint
         PlanResponse plan = stored with
         {
             ElapsedMs = (long)draft.Elapsed.TotalMilliseconds,
-            Optimization = ToResponse(draft.Optimization),
+            Optimization = OrderOptimizationResponse.From(draft.Optimization),
         };
         return TypedResults.Created($"/api/plans/{draft.PlanId}", plan);
     }
