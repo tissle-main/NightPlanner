@@ -29,7 +29,9 @@ public class OverlapBenchmarks
     [Benchmark]
     public long Search()
     {
-        return OverlapSearch.OnTelescopes(this.assignments, Limit).Total + OverlapSearch.OfInstruments(this.assignments, Limit).Total;
+        //The search sorts in place, so every iteration needs the original order.
+        ImportedAssignment[] copy = this.assignments.ToArray();
+        return OverlapSearch.OnTelescopes(copy, Limit).Total + OverlapSearch.OfInstruments(copy, Limit).Total;
     }
     #endregion
 }

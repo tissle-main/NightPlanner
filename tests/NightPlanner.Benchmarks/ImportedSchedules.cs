@@ -23,19 +23,19 @@ internal static class ImportedSchedules
             //About as many minutes per telescope as its records need, so the number of overlaps grows linearly.
             DateTimeOffset start = Origin.AddMinutes(random.Next((count / Telescopes * MinutesPerRecord) + 1));
             return new ImportedAssignment(
-                Index: index,
-                BlockId: index,
-                TelescopeId: random.Next(Telescopes),
-                InstrumentId: random.Next(Instruments),
-                Start: start,
-                End: start.AddMinutes(random.Next(5, 120))
+                index: index,
+                blockId: index,
+                telescopeId: random.Next(Telescopes),
+                instrumentId: random.Next(Instruments),
+                start: start,
+                end: start.AddMinutes(random.Next(5, 120))
             );
         }
 
         ImportedAssignment Overlapping(int index)
         {
             DateTimeOffset start = Origin.AddMinutes(random.Next(60));
-            return new ImportedAssignment(index, index, TelescopeId: index % 2, InstrumentId: 0, start, start.AddMinutes(random.Next(60, 480)));
+            return new ImportedAssignment(index, index, telescopeId: index % 2, instrumentId: 0, start, start.AddMinutes(random.Next(60, 480)));
         }
     }
 }

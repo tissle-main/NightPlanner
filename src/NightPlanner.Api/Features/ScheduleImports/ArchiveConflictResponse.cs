@@ -1,0 +1,3 @@
+namespace NightPlanner.Api.Features.ScheduleImports;
+
+internal sealed record ArchiveConflictResponse(ImportedAssignmentResponse Record, ArchivedAssignmentResponse Archived);

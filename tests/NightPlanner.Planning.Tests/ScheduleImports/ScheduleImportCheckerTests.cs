@@ -118,6 +118,21 @@ public sealed class ScheduleImportCheckerTests
     }
 
     [Test]
+    public async Task Check_CountsAllCopiesOfBlock_ButListsFirst()
+    {
+        //Arrange
+        int count = ScheduleImportChecker.MaxRecordsPerDuplicate + 1;
+        ImportRecord[] records = Enumerable.Range(0, count).Select(i => Record(i, startsAt: 60 * i)).ToArray();
+
+        //Act
+        DuplicateBlock duplicate = ScheduleImportChecker.Check(records, Known, Limit).Duplicates.Items.Single();
+
+        //Assert
+        await Assert.That(duplicate.RecordCount).IsEqualTo(count);
+        await Assert.That(duplicate.Records.SequenceEqual(Enumerable.Range(0, count - 1))).IsTrue();
+    }
+
+    [Test]
     public async Task Check_LimitsEveryList_ButNotTotals()
     {
         //Arrange

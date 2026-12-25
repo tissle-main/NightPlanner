@@ -27,7 +27,7 @@ public sealed class OverlapSearchTests
 
     private static ImportedAssignment At(int index, int telescope, int instrument, int start, int end)
     {
-        return new ImportedAssignment(index, BlockId: index + 1, telescope, instrument, Nights.At(start), Nights.At(end));
+        return new ImportedAssignment(index, blockId: index + 1, telescope, instrument, Nights.At(start), Nights.At(end));
     }
     private static string Describe(Excerpt<Overlap> overlaps)
     {
