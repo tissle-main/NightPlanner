@@ -108,7 +108,9 @@ public sealed class CadenceSeries(int programId, int instanceCount, int periodNi
                 maxSeeing: template.MaxSeeing,
                 earliestStart: null,
                 latestStart: null,
-                submittedAt: submittedAt
+                submittedAt: submittedAt,
+                maxMoonIllumination: template.MaxMoonIllumination,
+                minMoonDistanceDeg: template.MinMoonDistanceDeg
             );
             instance.JoinSeries(Id, index, NightsOf(index));
             return instance;

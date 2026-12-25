@@ -1,6 +1,8 @@
 using NightPlanner.Domain.Common;
+using NightPlanner.Domain.Moon;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Programs;
+using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Targets;
 using NightPlanner.Domain.Weather;
 using NightPlanner.Planning.Rules;
@@ -32,6 +34,20 @@ internal static class Nights
     public static WeatherForecastHour Hour(int index, decimal cloudCover = 10m, decimal seeing = 0.8m, decimal humidity = 40m, decimal windSpeed = 5m)
     {
         return new WeatherForecastHour(siteId: 1, Dusk.AddHours(index), cloudCover, seeing, humidity, windSpeed);
+    }
+    public static MoonHour MoonHour(
+        int index,
+        bool isUp = true,
+        decimal illumination = 0m,
+        double rightAscensionDeg = 10d,
+        double declinationDeg = 20d
+    )
+    {
+        return new MoonHour(siteId: 1, Dusk.AddHours(index), isUp, illumination, rightAscensionDeg, declinationDeg);
+    }
+    public static MaintenanceWindow Maintenance(int start, int end, int telescope = Telescope)
+    {
+        return new MaintenanceWindow(telescope, At(start), At(end));
     }
     public static PlanningBlock Block(
         int id,
@@ -70,6 +86,8 @@ internal static class Nights
             Telescopes: [new PlanningTelescope(Telescope, ChangeOverMinutes, SlewRateDegPerMin, SettleMinutes, [imager, spectrograph])],
             Targets: [new PlanningTarget(Target, 10d, 20d), new PlanningTarget(DistantTarget, 40d, 20d)],
             Weather: Enumerable.Range(0, Hours).Select(h => Hour(h)).ToList(),
+            Moon: [],
+            MaintenanceWindows: [],
             VisibilityWindows: [new VisibilityWindow(Target, nightId: 1, Dusk, Dusk.AddHours(Hours))],
             Programs: [new PlanningProgram(Program, ProgramCategory.B, RemainingMinutes: 6000)],
             Blocks: blocks

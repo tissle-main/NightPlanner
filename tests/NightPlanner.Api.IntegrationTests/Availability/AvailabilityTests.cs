@@ -10,6 +10,7 @@ using NightPlanner.Api.Features.Plans;
 using NightPlanner.Api.Infrastructure.Errors;
 using NightPlanner.Api.Infrastructure.Security;
 using NightPlanner.Api.IntegrationTests.Infrastructure;
+using NightPlanner.Api.IntegrationTests.MaintenanceWindows;
 using NightPlanner.Api.IntegrationTests.Plans;
 using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.Common;
@@ -108,6 +109,22 @@ public sealed class AvailabilityTests(ApiFactory thisFactory)
         await Assert.That(suitable).IsEqualTo(Expected(scenario, "14 22:30-00:15"));
         await Assert.That(cloudy).IsEqualTo("");
         await Assert.That(blurred).IsEqualTo("");
+    }
+
+    [Test]
+    public async Task Get_SkipsMaintenance(CancellationToken cancellationToken)
+    {
+        //Arrange
+        PlanScenario scenario = await PlanScenario.CreateAsync(thisFactory, cancellationToken);
+        using HttpClient client = thisFactory.CreateAuthenticatedClient();
+        using HttpClient telescopeOperator = thisFactory.CreateAuthenticatedClient(role: Roles.Operator);
+
+        //Act
+        await telescopeOperator.CreateMaintenanceAsync(scenario, start: 60, end: 90, cancellationToken);
+        string found = await FindAsync(client, scenario, $"minDuration=60&{Range}", cancellationToken);
+
+        //Assert
+        await Assert.That(found).IsEqualTo($"{Expected(scenario, "14 22:00-23:00")}, {Expected(scenario, "14 23:30-02:00")}");
     }
 
     [Test]

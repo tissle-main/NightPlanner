@@ -85,6 +85,50 @@ public sealed class ContentTests
     }
 
     [Test]
+    [Arguments(DataScale.Small)]
+    [Arguments(DataScale.Medium)]
+    public async Task Generate_HasMoonForEveryNightHour_AndBlocksWithMoonLimits(DataScale scale)
+    {
+        //Arrange
+        DataSet data = DataSets.Get(scale);
+
+        //Act
+        HashSet<(int, DateTimeOffset)> moon = data.MoonHours.Select(m => (m.SiteId, m.Start)).ToHashSet();
+        HashSet<(int, DateTimeOffset)> weather = data.WeatherForecastHours.Select(w => (w.SiteId, w.Start)).ToHashSet();
+        IEnumerable<ObservationBlock> withLimits = data.ObservationBlocks.Where(
+            b => b.MaxMoonIllumination is not null || b.MinMoonDistanceDeg is not null
+        );
+        List<ObservationBlock> limited = withLimits.ToList();
+
+        //Assert
+        await Assert.That(moon.SetEquals(weather)).IsTrue();
+        await Assert.That(data.MoonHours.Any(m => m.IsUp)).IsTrue();
+        await Assert.That(data.MoonHours.Any(m => !m.IsUp)).IsTrue();
+        await Assert.That(limited.Any(b => b.MaxMoonIllumination is not null)).IsTrue();
+        await Assert.That(limited.Any(b => b.MinMoonDistanceDeg is not null)).IsTrue();
+        await Assert.That(limited.All(b => b.Status == ObservationBlockStatus.Pending)).IsTrue();
+    }
+
+    [Test]
+    [Arguments(DataScale.Small)]
+    [Arguments(DataScale.Medium)]
+    public async Task Generate_HasMaintenance_ThatDoesNotTouchPlans(DataScale scale)
+    {
+        //Arrange
+        DataSet data = DataSets.Get(scale);
+
+        //Act
+        List<Assignment> assignments = data.Plans.SelectMany(p => p.Assignments).ToList();
+        IEnumerable<MaintenanceWindow> broken = data.MaintenanceWindows.Where(
+            w => assignments.Any(a => a.TelescopeId == w.TelescopeId && a.Interval.Overlaps(w.Interval))
+        );
+
+        //Assert
+        await Assert.That(data.MaintenanceWindows.Count).IsGreaterThan(0);
+        await Assert.That(broken).IsEmpty();
+    }
+
+    [Test]
     public async Task Generate_HasChainsDiamondsAndNearlyExhaustedPrograms()
     {
         //Arrange

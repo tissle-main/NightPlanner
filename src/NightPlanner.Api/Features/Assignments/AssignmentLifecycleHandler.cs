@@ -3,8 +3,10 @@ using Microsoft.EntityFrameworkCore.Storage;
 using NightPlanner.Api.Features.Plans;
 using NightPlanner.Api.Infrastructure;
 using NightPlanner.Api.Persistence;
+using NightPlanner.Domain.Common;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Plans;
+using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Features.Assignments;
 
@@ -71,6 +73,20 @@ internal sealed partial class AssignmentLifecycleHandler(
             CompletedAt: block.CompletedAt
         );
     }
+    private async Task RequireNoMaintenanceAsync(Assignment assignment, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        //A block that is late stays in the plan when a maintenance window is added, so the window is checked here once more.
+        TimeInterval planned = new(assignment.Start, assignment.End);
+        DateTimeOffset lateEnd = now.AddMinutes(planned.DurationMinutes);
+        DateTimeOffset last = assignment.End > lateEnd ? assignment.End : lateEnd;
+        IQueryable<MaintenanceWindow> windows = thisDb.MaintenanceWindows.AsNoTracking().Where(
+            w => w.TelescopeId == assignment.TelescopeId && w.Start < last && w.End > assignment.Start
+        );
+        foreach(MaintenanceWindow window in await windows.ToListAsync(cancellationToken))
+        {
+            window.RequireStartAllowed(assignment.ObservationBlockId, planned, now);
+        }
+    }
     public Task<AssignmentResponse?> StartAsync(int assignmentId, CancellationToken cancellationToken)
     {
         return ChangeAsync(assignmentId, StartBlockAsync, cancellationToken);
@@ -80,6 +96,7 @@ internal sealed partial class AssignmentLifecycleHandler(
             opened.Night.RequireStarted(now);
             opened.Night.RequireNotEnded(now);
             block.Start(now.ToWholeMinute());
+            await RequireNoMaintenanceAsync(opened.Plan.AssignmentOf(block.Id), now, cancellationToken);
             IEnumerable<ObservationBlock> running = opened.Blocks.Values.Where(b => b.Status == ObservationBlockStatus.InProgress);
             opened.Plan.RequireTelescopeFree(block.Id, running.Select(b => b.Id).ToHashSet());
 

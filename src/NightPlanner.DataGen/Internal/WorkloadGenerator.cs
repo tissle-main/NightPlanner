@@ -13,6 +13,7 @@ internal static class WorkloadGenerator
     private const int SubmissionDays = 60;
     private const int HardCaseKinds = 4;
     private const int SiteSpecificPercent = 92;
+    private const int MoonLimitPercent = 15;
 
     private static IReadOnlyList<string> Requirements(Instrument instrument, DataRandom random)
     {
@@ -115,6 +116,19 @@ internal static class WorkloadGenerator
             },
         };
     }
+    private static BlockDraft LimitMoon(BlockDraft draft, DataRandom random)
+    {
+        if(!random.Chance(MoonLimitPercent))
+        {
+            return draft;
+        }
+        int kind = random.Next(3);
+        return draft with
+        {
+            MaxMoonIllumination = kind == 0 ? null : random.Between(10, 70),
+            MinMoonDistanceDeg = kind == 1 ? null : random.Between(20, 90),
+        };
+    }
     private static void AddDependencies(IReadOnlyList<ObservationBlock> blocks, int slotCount, int pendingStart, DataRandom random)
     {
         ILookup<int, ObservationBlock> pending = blocks.Skip(pendingStart).ToLookup(b => b.ProgramId!.Value);
@@ -180,6 +194,13 @@ internal static class WorkloadGenerator
             int number = drafts.Count - slots.Count;
             drafts.Add(number < hardCases ? MakeImpossible(draft, number % HardCaseKinds, catalog, options) : draft);
         }
+
+        //A stream of its own, so that the limits do not change the rest of the data. The blocks of the generated plans have none.
+        DataRandom moonRandom = new(options.Seed, "moon-limits");
+        for(int i = slots.Count; i < drafts.Count; i++)
+        {
+            drafts[i] = LimitMoon(drafts[i], moonRandom);
+        }
         int[] committed = new int[profile.Programs];
         int[] pending = new int[profile.Programs];
         for(int i = 0; i < drafts.Count; i++)
@@ -223,7 +244,9 @@ internal static class WorkloadGenerator
                     maxSeeing: d.MaxSeeing,
                     earliestStart: d.EarliestStart,
                     latestStart: d.LatestStart,
-                    submittedAt: d.SubmittedAt
+                    submittedAt: d.SubmittedAt,
+                    maxMoonIllumination: d.MaxMoonIllumination,
+                    minMoonDistanceDeg: d.MinMoonDistanceDeg
                 )
                 {
                     Id = index + 1,

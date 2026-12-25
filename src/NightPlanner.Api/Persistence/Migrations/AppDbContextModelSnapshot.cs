@@ -331,6 +331,56 @@ namespace NightPlanner.Api.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NightPlanner.Domain.Moon.MoonHour", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<double>("DeclinationDeg")
+                        .HasColumnType("double precision")
+                        .HasColumnName("declination_deg");
+
+                    b.Property<decimal>("Illumination")
+                        .HasColumnType("numeric")
+                        .HasColumnName("illumination");
+
+                    b.Property<bool>("IsUp")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_up");
+
+                    b.Property<double>("RightAscensionDeg")
+                        .HasColumnType("double precision")
+                        .HasColumnName("right_ascension_deg");
+
+                    b.Property<int>("SiteId")
+                        .HasColumnType("integer")
+                        .HasColumnName("site_id");
+
+                    b.Property<DateTimeOffset>("Start")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start");
+
+                    b.HasKey("Id")
+                        .HasName("pk_moon_hours");
+
+                    b.HasIndex("SiteId", "Start")
+                        .IsUnique()
+                        .HasDatabaseName("ix_moon_hours_site_id_start");
+
+                    b.ToTable("moon_hours", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_moon_hours_declination", "declination_deg BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("ck_moon_hours_illumination", "illumination BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_moon_hours_right_ascension", "right_ascension_deg >= 0 AND right_ascension_deg < 360");
+                        });
+                });
+
             modelBuilder.Entity("NightPlanner.Domain.Nights.Night", b =>
                 {
                     b.Property<int>("Id")
@@ -415,9 +465,17 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .HasColumnType("numeric")
                         .HasColumnName("max_cloud_cover");
 
+                    b.Property<decimal?>("MaxMoonIllumination")
+                        .HasColumnType("numeric")
+                        .HasColumnName("max_moon_illumination");
+
                     b.Property<decimal>("MaxSeeing")
                         .HasColumnType("numeric")
                         .HasColumnName("max_seeing");
+
+                    b.Property<double?>("MinMoonDistanceDeg")
+                        .HasColumnType("double precision")
+                        .HasColumnName("min_moon_distance_deg");
 
                     b.Property<int?>("ProgramId")
                         .HasColumnType("integer")
@@ -478,7 +536,11 @@ namespace NightPlanner.Api.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_observation_blocks_max_cloud_cover", "max_cloud_cover BETWEEN 0 AND 100");
 
+                            t.HasCheckConstraint("ck_observation_blocks_max_moon_illumination", "max_moon_illumination BETWEEN 0 AND 100");
+
                             t.HasCheckConstraint("ck_observation_blocks_max_seeing", "max_seeing > 0");
+
+                            t.HasCheckConstraint("ck_observation_blocks_min_moon_distance", "min_moon_distance_deg BETWEEN 0 AND 180");
 
                             t.HasCheckConstraint("ck_observation_blocks_owner", "program_id IS NOT NULL OR earliest_start IS NOT NULL");
 
@@ -722,6 +784,39 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .HasDatabaseName("ix_instruments_site_id");
 
                     b.ToTable("instruments", (string)null);
+                });
+
+            modelBuilder.Entity("NightPlanner.Domain.Sites.MaintenanceWindow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("End")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end");
+
+                    b.Property<DateTimeOffset>("Start")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start");
+
+                    b.Property<int>("TelescopeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("telescope_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_maintenance_windows");
+
+                    b.HasIndex("TelescopeId", "Start")
+                        .HasDatabaseName("ix_maintenance_windows_telescope_id_start");
+
+                    b.ToTable("maintenance_windows", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_maintenance_windows_interval", "\"end\" > start");
+                        });
                 });
 
             modelBuilder.Entity("NightPlanner.Domain.Sites.Site", b =>
@@ -1018,6 +1113,16 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_archived_assignments_telescopes_telescope_id");
+                });
+
+            modelBuilder.Entity("NightPlanner.Domain.Moon.MoonHour", b =>
+                {
+                    b.HasOne("NightPlanner.Domain.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_moon_hours_sites_site_id");
                 });
 
             modelBuilder.Entity("NightPlanner.Domain.Nights.Night", b =>
@@ -1366,6 +1471,16 @@ namespace NightPlanner.Api.Persistence.Migrations
                         });
 
                     b.Navigation("Compatibilities");
+                });
+
+            modelBuilder.Entity("NightPlanner.Domain.Sites.MaintenanceWindow", b =>
+                {
+                    b.HasOne("NightPlanner.Domain.Sites.Telescope", null)
+                        .WithMany()
+                        .HasForeignKey("TelescopeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_maintenance_windows_telescopes_telescope_id");
                 });
 
             modelBuilder.Entity("NightPlanner.Domain.Sites.Telescope", b =>

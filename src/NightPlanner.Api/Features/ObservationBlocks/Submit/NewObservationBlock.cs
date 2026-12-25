@@ -9,5 +9,7 @@ internal sealed record NewObservationBlock(
     decimal? MaxSeeing,
     DateTimeOffset? EarliestStart,
     DateTimeOffset? LatestStart,
-    IReadOnlyList<NewDependency>? Dependencies
+    IReadOnlyList<NewDependency>? Dependencies,
+    decimal? MaxMoonIllumination = null,
+    double? MinMoonDistanceDeg = null
 );

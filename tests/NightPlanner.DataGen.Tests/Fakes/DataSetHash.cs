@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using NightPlanner.Domain.Moon;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Plans;
@@ -51,6 +52,14 @@ internal static class DataSetHash
         {
             Add($"weather|{w.SiteId}|{w.Start:O}|{w.CloudCover}|{w.Seeing}|{w.Humidity}|{w.WindSpeed}");
         }
+        foreach(MoonHour m in data.MoonHours)
+        {
+            Add($"moon|{m.SiteId}|{m.Start:O}|{m.IsUp}|{m.Illumination}|{m.RightAscensionDeg}|{m.DeclinationDeg}");
+        }
+        foreach(MaintenanceWindow w in data.MaintenanceWindows)
+        {
+            Add($"maintenance|{w.TelescopeId}|{w.Start:O}|{w.End:O}");
+        }
         foreach(CadenceSeries s in data.Series)
         {
             Add($"series|{s.Id}|{s.ProgramId}|{s.InstanceCount}|{s.PeriodNights}|{s.ToleranceNights}|{s.AnchorNight:O}|{s.Status}");
@@ -62,6 +71,10 @@ internal static class DataSetHash
             string progress = FormattableString.Invariant($"{o.SubmittedAt:O}|{o.Status}|{o.StartedAt:O}|{o.CompletedAt:O}");
             string dependencies = string.Join(',', o.Dependencies.Select(d => $"{d.PredecessorId}:{d.LagMinutes}"));
             Add($"block|{o.Id}|{o.ProgramId}|{o.TargetId}|{o.DurationMinutes}|{capabilities}|{limits}|{progress}|{dependencies}");
+            if(HasMoonLimits(o))
+            {
+                Add($"moon-limits|{o.Id}|{o.MaxMoonIllumination}|{o.MinMoonDistanceDeg}");
+            }
             if(o.SeriesId is not null)
             {
                 Add($"instance|{o.Id}|{o.SeriesId}|{o.SeriesIndex}|{o.FirstNight:O}|{o.LastNight:O}");
@@ -86,6 +99,11 @@ internal static class DataSetHash
         void Add(FormattableString line)
         {
             hash.AppendData(Encoding.UTF8.GetBytes(line.ToString(CultureInfo.InvariantCulture) + "\n"));
+        }
+
+        static bool HasMoonLimits(ObservationBlock block)
+        {
+            return block.MaxMoonIllumination is not null || block.MinMoonDistanceDeg is not null;
         }
     }
 }

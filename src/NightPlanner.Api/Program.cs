@@ -6,6 +6,8 @@ using NightPlanner.Api.Features.Availability;
 using NightPlanner.Api.Features.Forecasts;
 using NightPlanner.Api.Features.Instruments;
 using NightPlanner.Api.Features.Jobs;
+using NightPlanner.Api.Features.MaintenanceWindows;
+using NightPlanner.Api.Features.MoonData;
 using NightPlanner.Api.Features.NightConfigurations;
 using NightPlanner.Api.Features.Notifications;
 using NightPlanner.Api.Features.ObservationBlocks;
@@ -44,6 +46,8 @@ builder.Services.AddReports();
 builder.Services.AddScheduleImports(builder.Configuration);
 builder.Services.AddJobs(builder.Configuration);
 builder.Services.AddWeatherUpdates();
+builder.Services.AddMoonData();
+builder.Services.AddMaintenanceWindows();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecurityTransformer>();
@@ -96,6 +100,8 @@ app.MapAvailabilityEndpoints();
 app.MapReportsEndpoints();
 app.MapScheduleImportsEndpoints();
 app.MapWeatherUpdatesEndpoints();
+app.MapMoonDataEndpoints();
+app.MapMaintenanceWindowsEndpoints();
 app.MapAuditEndpoints();
 
 await app.RunAsync();

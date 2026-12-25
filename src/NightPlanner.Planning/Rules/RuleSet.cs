@@ -16,6 +16,8 @@ internal sealed class RuleSet(IReadOnlyList<IPlanningRule> rules)
             new StartConstraintRule(),
             new NightRangeRule(),
             new WeatherRule(),
+            new MoonRule(),
+            new MaintenanceWindowRule(),
             new DependencyRule(),
             new QuotaRule(),
             new TelescopeOverlapRule(),

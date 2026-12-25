@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NightPlanner.Api.Features.Plans;
+using NightPlanner.Api.Features.Plans.Replan;
 using NightPlanner.Api.Features.Plans.Versions;
 using NightPlanner.Api.Features.WeatherUpdates;
 using NightPlanner.Api.Infrastructure.Errors;

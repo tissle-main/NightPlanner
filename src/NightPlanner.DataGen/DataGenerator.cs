@@ -25,6 +25,8 @@ public static class DataGenerator
             Nights: nights.Nights.Select(n => n.Night).ToList(),
             VisibilityWindows: nights.Nights.SelectMany(n => n.Windows).ToList(),
             WeatherForecastHours: nights.Nights.SelectMany(n => n.Weather).ToList(),
+            MoonHours: MoonGenerator.Generate(nights, catalog),
+            MaintenanceWindows: MaintenanceGenerator.Generate(profile, catalog, nights, slots, options.Seed),
             Series: series.Series,
             ObservationBlocks: workload.Blocks.Concat(series.Instances).ToList(),
             Plans: plans,

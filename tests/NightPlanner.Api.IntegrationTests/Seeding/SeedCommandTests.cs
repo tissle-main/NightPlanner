@@ -53,6 +53,8 @@ public sealed class SeedCommandTests(PostgresContainer thisPostgres)
         await Assert.That(assignments).IsEqualTo(expected.Plans.Sum(p => p.Assignments.Count));
         await Assert.That(await db.VisibilityWindows.CountAsync(cancellationToken)).IsEqualTo(expected.VisibilityWindows.Count);
         await Assert.That(await db.WeatherForecastHours.CountAsync(cancellationToken)).IsEqualTo(expected.WeatherForecastHours.Count);
+        await Assert.That(await db.MoonHours.CountAsync(cancellationToken)).IsEqualTo(expected.MoonHours.Count);
+        await Assert.That(await db.MaintenanceWindows.CountAsync(cancellationToken)).IsEqualTo(expected.MaintenanceWindows.Count);
         await Assert.That(reservedMinutes).IsEqualTo(expected.Programs.Sum(p => p.ReservedMinutes));
     }
 

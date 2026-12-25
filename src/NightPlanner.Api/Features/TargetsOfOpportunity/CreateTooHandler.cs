@@ -75,10 +75,16 @@ internal sealed partial class CreateTooHandler(
     }
     private async Task<List<PublishedNight>> LoadNightsAsync(
         IReadOnlyList<OpenedPlan> plans,
+        int targetId,
         DateTimeOffset now,
         CancellationToken cancellationToken
     )
     {
+        //The snapshots have only the targets of planned blocks, and the new block is not among them yet.
+        IQueryable<PlanningTarget> targets = thisDb.Targets.Where(t => t.Id == targetId).Select(
+            t => new PlanningTarget(t.Id, t.RightAscensionDeg, t.DeclinationDeg)
+        );
+        PlanningTarget target = await targets.SingleAsync(cancellationToken);
         List<PublishedNight> nights = [];
         foreach(OpenedPlan opened in plans)
         {
@@ -89,7 +95,11 @@ internal sealed partial class CreateTooHandler(
                 now: now,
                 cancellationToken: cancellationToken
             );
-            nights.Add(new PublishedNight(snapshot, opened.Plan.ToChecked()));
+            PlanningSnapshot withTarget = snapshot with
+            {
+                Targets = snapshot.Targets.Union([target]).ToList(),
+            };
+            nights.Add(new PublishedNight(withTarget, opened.Plan.ToChecked()));
         }
         return nights;
     }
@@ -142,14 +152,16 @@ internal sealed partial class CreateTooHandler(
             maxSeeing: request.MaxSeeing!.Value,
             windowStart: request.WindowStart!.Value,
             deadline: request.Deadline!.Value,
-            submittedAt: thisTimeProvider.GetUtcNow().ToWholeMinute()
+            submittedAt: thisTimeProvider.GetUtcNow().ToWholeMinute(),
+            maxMoonIllumination: request.MaxMoonIllumination,
+            minMoonDistanceDeg: request.MinMoonDistanceDeg
         );
         List<Night> nights = await FindNightsAsync(siteId, block, thisTimeProvider.GetUtcNow(), cancellationToken);
         IReadOnlyList<OpenedPlan> plans = await thisOpener.OpenPublishedAsync(nights.Select(n => n.Id).ToArray(), cancellationToken);
 
         //Read again after the locks: the wait can be long enough for another block to start.
         DateTimeOffset now = thisTimeProvider.GetUtcNow();
-        List<PublishedNight> published = await LoadNightsAsync(plans, now, cancellationToken);
+        List<PublishedNight> published = await LoadNightsAsync(plans, block.TargetId, now, cancellationToken);
         long started = thisTimeProvider.GetTimestamp();
         OpportunityOutcome outcome = OpportunityPlanner.Plan(published, block.ToPlanning(), cancellationToken);
         TimeSpan elapsed = thisTimeProvider.GetElapsedTime(started);

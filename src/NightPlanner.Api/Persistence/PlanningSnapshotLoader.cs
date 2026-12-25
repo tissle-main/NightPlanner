@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NightPlanner.Domain.Moon;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Programs;
@@ -115,6 +116,8 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
             o.SeriesId,
             o.FirstNight,
             o.LastNight,
+            o.MaxMoonIllumination,
+            o.MinMoonDistanceDeg,
         });
         var loaded = await projection.ToListAsync(cancellationToken);
         Dictionary<int, List<PlanningDependency>> predecessors = loaded.ToDictionary(o => o.Id, o => dependencies[o.Id].ToList());
@@ -140,6 +143,8 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
                 {
                     SeriesId = o.SeriesId,
                     Nights = ToNights(o.FirstNight, o.LastNight),
+                    MaxMoonIllumination = o.MaxMoonIllumination,
+                    MinMoonDistanceDeg = o.MinMoonDistanceDeg,
                 }
             ).ToList();
         }
@@ -159,6 +164,28 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
             t => new PlanningTarget(t.Id, t.RightAscensionDeg, t.DeclinationDeg)
         );
         return await targets.ToListAsync(cancellationToken);
+    }
+    private async Task<ILookup<int, MoonHour>> LoadMoonAsync(IReadOnlyList<Night> nights, CancellationToken cancellationToken)
+    {
+        int[] siteIds = nights.Select(n => n.SiteId).Distinct().ToArray();
+        DateTimeOffset from = nights.Min(FirstForecastAfter);
+        DateTimeOffset to = nights.Max(n => n.End);
+        IQueryable<MoonHour> hours = thisDb.MoonHours.AsNoTracking().Where(m => siteIds.Contains(m.SiteId) && m.Start > from && m.Start < to);
+        return (await hours.ToListAsync(cancellationToken)).ToLookup(m => m.SiteId);
+    }
+    private async Task<ILookup<int, MaintenanceWindow>> LoadMaintenanceAsync(IReadOnlyList<Night> nights, CancellationToken cancellationToken)
+    {
+        int[] siteIds = nights.Select(n => n.SiteId).Distinct().ToArray();
+        DateTimeOffset from = nights.Min(n => n.Start);
+        DateTimeOffset to = nights.Max(n => n.End);
+        var windows = thisDb.MaintenanceWindows.AsNoTracking().Join(
+            inner: thisDb.Telescopes.Where(t => siteIds.Contains(t.SiteId)),
+            outerKeySelector: w => w.TelescopeId,
+            innerKeySelector: t => t.Id,
+            resultSelector: static (w, t) => new { t.SiteId, Window = w }
+        );
+        var loaded = await windows.Where(w => w.Window.Start < to && w.Window.End > from).ToListAsync(cancellationToken);
+        return loaded.ToLookup(w => w.SiteId, w => w.Window);
     }
     private async Task<PlanningSnapshot> LoadAsync(
         Site site,
@@ -181,6 +208,8 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
         IQueryable<WeatherForecastHour> weather = thisDb.WeatherForecastHours.AsNoTracking().Where(
             w => w.SiteId == site.Id && w.Start > forecastFrom && w.Start < night.End
         );
+        ILookup<int, MoonHour> moon = await LoadMoonAsync([night], cancellationToken);
+        ILookup<int, MaintenanceWindow> maintenance = await LoadMaintenanceAsync([night], cancellationToken);
         return new PlanningSnapshot(
             NightDate: night.Date,
             Night: night.Interval,
@@ -188,6 +217,8 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
             Telescopes: telescopes,
             Targets: await LoadTargetsAsync(targetIds, cancellationToken),
             Weather: await weather.ToListAsync(cancellationToken),
+            Moon: moon[site.Id].ToList(),
+            MaintenanceWindows: maintenance[site.Id].ToList(),
             VisibilityWindows: await windows.ToListAsync(cancellationToken),
             Programs: loadedPrograms.Select(p => new PlanningProgram(p.Id, p.Category, p.RemainingMinutes)).ToList(),
             Blocks: blocks
@@ -225,6 +256,8 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
             w => siteIds.Contains(w.SiteId) && w.Start > from && w.Start < to
         );
         ILookup<int, WeatherForecastHour> weather = (await forecast.ToListAsync(cancellationToken)).ToLookup(w => w.SiteId);
+        ILookup<int, MoonHour> moon = await LoadMoonAsync(nights, cancellationToken);
+        ILookup<int, MaintenanceWindow> maintenance = await LoadMaintenanceAsync(nights, cancellationToken);
         return nights.Select(ToForecastNight).ToList();
 
         ForecastNight ToForecastNight(Night night)
@@ -236,6 +269,8 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
                 Telescopes: telescopes[night.Id],
                 Targets: targets,
                 Weather: weather[night.SiteId].Where(w => w.Start > FirstForecastAfter(night) && w.Start < night.End).ToList(),
+                Moon: moon[night.SiteId].Where(m => m.Start > FirstForecastAfter(night) && m.Start < night.End).ToList(),
+                MaintenanceWindows: maintenance[night.SiteId].Where(w => w.Interval.Overlaps(night.Interval)).ToList(),
                 VisibilityWindows: windows[night.Id].ToList(),
                 Programs: remaining,
                 Blocks: blocks[night.SiteId]

@@ -1,3 +1,4 @@
+using NightPlanner.Domain.Moon;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Plans;
@@ -18,6 +19,8 @@ public sealed record DataSet(
     IReadOnlyList<Night> Nights,
     IReadOnlyList<VisibilityWindow> VisibilityWindows,
     IReadOnlyList<WeatherForecastHour> WeatherForecastHours,
+    IReadOnlyList<MoonHour> MoonHours,
+    IReadOnlyList<MaintenanceWindow> MaintenanceWindows,
     IReadOnlyList<CadenceSeries> Series,
     IReadOnlyList<ObservationBlock> ObservationBlocks,
     IReadOnlyList<NightPlan> Plans,

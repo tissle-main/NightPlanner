@@ -11,6 +11,8 @@ internal sealed record ObservationBlockResponse(
     IReadOnlyList<string> RequiredCapabilities,
     decimal MaxCloudCover,
     decimal MaxSeeing,
+    decimal? MaxMoonIllumination,
+    double? MinMoonDistanceDeg,
     DateTimeOffset? EarliestStart,
     DateTimeOffset? LatestStart,
     int? SeriesId,

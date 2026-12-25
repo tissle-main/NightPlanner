@@ -6,6 +6,7 @@ public enum PlanVersionCause
     ManualChange,
     Opportunity,
     Weather,
+    Maintenance,
     Withdrawal,
     Rollback,
     Failure,

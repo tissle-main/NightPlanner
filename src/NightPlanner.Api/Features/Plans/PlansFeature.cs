@@ -3,6 +3,7 @@ using NightPlanner.Api.Features.Plans.BuildDraft;
 using NightPlanner.Api.Features.Plans.BuildNightDrafts;
 using NightPlanner.Api.Features.Plans.ChangeAssignments;
 using NightPlanner.Api.Features.Plans.Publish;
+using NightPlanner.Api.Features.Plans.Replan;
 using NightPlanner.Api.Features.Plans.Rollback;
 using NightPlanner.Api.Features.Plans.Versions;
 using NightPlanner.Api.Infrastructure.Idempotency;
@@ -21,6 +22,7 @@ internal static class PlansFeature
         services.AddScoped<PlanningSnapshotLoader>();
         services.AddScoped<PlanReader>();
         services.AddScoped<PlanOpener>();
+        services.AddScoped<PlanReplanner>();
         services.AddScoped<IdempotencyStore>();
         services.AddScoped<DraftWriter>();
         services.AddScoped<BuildDraftHandler>();

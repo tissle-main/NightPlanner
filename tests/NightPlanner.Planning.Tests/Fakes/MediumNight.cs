@@ -43,6 +43,8 @@ internal static class MediumNight
         {
             SeriesId = block.SeriesId,
             Nights = block.FirstNight is null ? null : new NightRange(block.FirstNight!.Value, block.LastNight!.Value),
+            MaxMoonIllumination = block.MaxMoonIllumination,
+            MinMoonDistanceDeg = block.MinMoonDistanceDeg,
         };
     }
     private static PlanningSnapshot Create(Night night, IReadOnlyList<PlanningBlock> blocks)
@@ -56,6 +58,8 @@ internal static class MediumNight
             Telescopes: data.Telescopes.Where(t => t.SiteId == night.SiteId).Select(ToTelescope).ToList(),
             Targets: data.Targets.Select(t => new PlanningTarget(t.Id, t.RightAscensionDeg, t.DeclinationDeg)).ToList(),
             Weather: data.WeatherForecastHours.Where(w => w.SiteId == night.SiteId && w.Interval.Overlaps(night.Interval)).ToList(),
+            Moon: data.MoonHours.Where(m => m.SiteId == night.SiteId && m.Start < night.End && night.Start < m.Start.AddHours(1)).ToList(),
+            MaintenanceWindows: data.MaintenanceWindows.Where(w => w.Interval.Overlaps(night.Interval)).ToList(),
             VisibilityWindows: data.VisibilityWindows.Where(w => w.NightId == night.Id).ToList(),
             Programs: data.Programs.Select(p => new PlanningProgram(p.Id, p.Category, p.RemainingMinutes)).ToList(),
             Blocks: blocks

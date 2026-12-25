@@ -15,6 +15,8 @@ internal static class ObservationBlockProjection
                 RequiredCapabilities: o.RequiredCapabilities,
                 MaxCloudCover: o.MaxCloudCover,
                 MaxSeeing: o.MaxSeeing,
+                MaxMoonIllumination: o.MaxMoonIllumination,
+                MinMoonDistanceDeg: o.MinMoonDistanceDeg,
                 EarliestStart: o.EarliestStart,
                 LatestStart: o.LatestStart,
                 SeriesId: o.SeriesId,

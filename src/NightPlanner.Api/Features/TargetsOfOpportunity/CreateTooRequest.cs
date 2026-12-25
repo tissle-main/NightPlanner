@@ -7,7 +7,9 @@ internal sealed record CreateTooRequest(
     decimal? MaxCloudCover,
     decimal? MaxSeeing,
     DateTimeOffset? WindowStart,
-    DateTimeOffset? Deadline
+    DateTimeOffset? Deadline,
+    decimal? MaxMoonIllumination = null,
+    double? MinMoonDistanceDeg = null
 )
 {
     #region Static

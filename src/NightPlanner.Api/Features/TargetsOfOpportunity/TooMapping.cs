@@ -51,6 +51,10 @@ internal static class TooMapping
             SubmittedOn: DateOnly.FromDateTime(block.SubmittedAt.UtcDateTime),
             Status: block.Status,
             Dependencies: []
-        );
+        )
+        {
+            MaxMoonIllumination = block.MaxMoonIllumination,
+            MinMoonDistanceDeg = block.MinMoonDistanceDeg,
+        };
     }
 }

@@ -116,7 +116,9 @@ internal sealed partial class SubmitObservationBlocksHandler(
                     maxSeeing: item.MaxSeeing!.Value,
                     earliestStart: item.EarliestStart,
                     latestStart: item.LatestStart,
-                    submittedAt: submittedAt
+                    submittedAt: submittedAt,
+                    maxMoonIllumination: item.MaxMoonIllumination,
+                    minMoonDistanceDeg: item.MinMoonDistanceDeg
                 );
                 block.RequireCoveredBy(instruments);
                 blocks[i] = block;
