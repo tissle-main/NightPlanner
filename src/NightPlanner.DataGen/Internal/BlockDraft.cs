@@ -9,5 +9,7 @@ internal sealed record BlockDraft(
     decimal MaxSeeing,
     DateTimeOffset? EarliestStart,
     DateTimeOffset? LatestStart,
-    DateTimeOffset SubmittedAt
+    DateTimeOffset SubmittedAt,
+    decimal? MaxMoonIllumination = null,
+    double? MinMoonDistanceDeg = null
 );
