@@ -121,6 +121,13 @@ internal sealed partial class JobRunner(
             LogFinished(thisLogger, job.Id, job.Type, job.Attempts, job.Status, elapsedMs: 0);
             return;
         }
+        if(IsInterruptedForGood())
+        {
+            job.Fail(JobCodes.Interrupted, "The job was interrupted because the service stopped. Submit it again.", thisTimeProvider.GetUtcNow());
+            await db.SaveChangesAsync(cancellationToken);
+            LogFinished(thisLogger, job.Id, job.Type, job.Attempts, job.Status, elapsedMs: 0);
+            return;
+        }
         long started = thisTimeProvider.GetTimestamp();
         job.Start(thisTimeProvider.GetUtcNow());
         try
@@ -152,6 +159,11 @@ internal sealed partial class JobRunner(
         TimeSpan elapsed = thisTimeProvider.GetElapsedTime(started);
         thisMetrics.RecordRun(job.Type, status, elapsed);
         LogFinished(thisLogger, job.Id, job.Type, attempt, status, elapsed.TotalMilliseconds);
+
+        bool IsInterruptedForGood()
+        {
+            return job.Status == JobStatus.Running && !JobTypes.IsRestartedAfterInterruption(job.Type);
+        }
     }
     public async Task<bool> RunNextAsync(CancellationToken cancellationToken)
     {

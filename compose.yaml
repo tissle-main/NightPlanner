@@ -2,7 +2,8 @@ name: nightplanner
 
 services:
   db:
-    image: postgres:17-alpine
+    #Not Alpine: its memory allocator makes foreign key checks 4 times slower, and an import of an archive needs three million of them.
+    image: postgres:17
     environment:
       POSTGRES_DB: nightplanner
       POSTGRES_USER: nightplanner
@@ -11,7 +12,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U nightplanner -d nightplanner"]
       interval: 5s
@@ -28,6 +29,10 @@ services:
       #Demo users sign in without a password; without JWT_SIGNING_KEY the key is random.
       Auth__DemoUsersEnabled: "true"
       Auth__SigningKey: ${JWT_SIGNING_KEY:-}
+      #Accepted imports wait here, so that a restart does not lose them.
+      Imports__Directory: /imports
+    volumes:
+      - import-files:/imports
     ports:
       - "8080:8080"
     depends_on:
@@ -44,4 +49,6 @@ services:
       - api
 
 volumes:
-  db-data:
+  #The Alpine image kept its data in db-data. The two images order strings differently, so the indexes cannot be shared.
+  postgres-data:
+  import-files:

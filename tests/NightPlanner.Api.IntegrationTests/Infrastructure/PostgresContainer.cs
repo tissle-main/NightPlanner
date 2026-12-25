@@ -6,7 +6,7 @@ namespace NightPlanner.Api.IntegrationTests.Infrastructure;
 public sealed class PostgresContainer : IAsyncInitializer, IAsyncDisposable
 {
     #region Instance
-    private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:17-alpine").WithCommand("-c", "max_connections=500").Build();
+    private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:17").WithCommand("-c", "max_connections=500").Build();
 
     public string ConnectionString
     {

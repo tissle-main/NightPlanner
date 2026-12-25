@@ -41,7 +41,7 @@ builder.Services.AddSeries(builder.Configuration);
 builder.Services.AddTargetsOfOpportunity();
 builder.Services.AddAvailability();
 builder.Services.AddReports();
-builder.Services.AddScheduleImports();
+builder.Services.AddScheduleImports(builder.Configuration);
 builder.Services.AddJobs(builder.Configuration);
 builder.Services.AddWeatherUpdates();
 builder.Services.AddOpenApi(options =>
