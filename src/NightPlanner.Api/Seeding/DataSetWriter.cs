@@ -67,6 +67,8 @@ internal sealed class DataSetWriter(AppDbContext thisDb)
         thisDb.Programs.AddRange(data.Programs);
         thisDb.Nights.AddRange(data.Nights);
         thisDb.WeatherForecastHours.AddRange(data.WeatherForecastHours);
+        thisDb.MoonHours.AddRange(data.MoonHours);
+        thisDb.MaintenanceWindows.AddRange(data.MaintenanceWindows);
         thisDb.CadenceSeries.AddRange(data.Series);
         thisDb.ObservationBlocks.AddRange(data.ObservationBlocks);
         thisDb.NightPlans.AddRange(data.Plans);

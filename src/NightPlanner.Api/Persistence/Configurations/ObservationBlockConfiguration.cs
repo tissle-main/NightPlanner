@@ -27,6 +27,14 @@ internal sealed class ObservationBlockConfiguration : IEntityTypeConfiguration<O
             );
             table.HasCheckConstraint("ck_observation_blocks_max_seeing", "max_seeing > 0");
             table.HasCheckConstraint(
+                name: "ck_observation_blocks_max_moon_illumination",
+                sql: FormattableString.Invariant($"max_moon_illumination BETWEEN {Limits.PercentMin} AND {Limits.PercentMax}")
+            );
+            table.HasCheckConstraint(
+                name: "ck_observation_blocks_min_moon_distance",
+                sql: FormattableString.Invariant($"min_moon_distance_deg BETWEEN 0 AND {ObservationBlock.MaxMoonDistanceDeg}")
+            );
+            table.HasCheckConstraint(
                 name: "ck_observation_blocks_start_window",
                 sql: "(earliest_start IS NULL) = (latest_start IS NULL) AND earliest_start <= latest_start"
             );

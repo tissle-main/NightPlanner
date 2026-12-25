@@ -5,6 +5,7 @@ using NightPlanner.Api.Persistence;
 using NightPlanner.Domain.Common;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.Plans;
+using NightPlanner.Domain.Sites;
 using NightPlanner.Domain.Targets;
 using NightPlanner.Domain.Weather;
 using NightPlanner.Planning;
@@ -83,6 +84,12 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
         List<WeatherForecastHour> loaded = await hours.ToListAsync(cancellationToken);
         return loaded.ToLookup(w => w.SiteId);
     }
+    private async Task<List<MaintenanceWindow>> LoadMaintenanceAsync(Night[] nights, CancellationToken cancellationToken)
+    {
+        DateTimeOffset from = nights.Min(n => n.Start);
+        DateTimeOffset to = nights.Max(n => n.End);
+        return await thisDb.MaintenanceWindows.AsNoTracking().Where(w => w.Start < to && w.End > from).ToListAsync(cancellationToken);
+    }
     private async Task<ILookup<int, VisibilityWindow>> LoadVisibilityAsync(int[] nightIds, int? targetId, CancellationToken cancellationToken)
     {
         if(targetId is not int requested)
@@ -107,6 +114,7 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
         ILookup<int, DraftAssignment> occupied = await LoadOccupiedAsync(nightIds, cancellationToken);
         ILookup<int, WeatherForecastHour> weather = await LoadWeatherAsync(nights, cancellationToken);
         ILookup<int, VisibilityWindow> visibility = await LoadVisibilityAsync(nightIds, request.TargetId, cancellationToken);
+        List<MaintenanceWindow> maintenance = await LoadMaintenanceAsync(nights, cancellationToken);
 
         List<FreeIntervalResponse> found = [];
         foreach(Night night in nights)
@@ -118,6 +126,8 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
                 Telescopes: TelescopesOf(night, instruments),
                 Targets: [],
                 Weather: weather[night.SiteId].Where(w => w.Start < night.End && w.End > night.Start).ToList(),
+                Moon: [],
+                MaintenanceWindows: maintenance.Where(w => w.Interval.Overlaps(night.Interval)).ToList(),
                 VisibilityWindows: visibility[night.Id].ToList(),
                 Programs: [],
                 Blocks: []

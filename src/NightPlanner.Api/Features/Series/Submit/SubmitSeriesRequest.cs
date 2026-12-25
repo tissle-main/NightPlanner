@@ -9,5 +9,7 @@ internal sealed record SubmitSeriesRequest(
     int? Instances,
     int? PeriodNights,
     int? ToleranceNights,
-    DateOnly? AnchorNight
+    DateOnly? AnchorNight,
+    decimal? MaxMoonIllumination = null,
+    double? MinMoonDistanceDeg = null
 );

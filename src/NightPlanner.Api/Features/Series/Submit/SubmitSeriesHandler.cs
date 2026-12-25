@@ -40,7 +40,9 @@ internal sealed partial class SubmitSeriesHandler(
             DurationMinutes: request.DurationMinutes!.Value,
             RequiredCapabilities: request.RequiredCapabilities!,
             MaxCloudCover: request.MaxCloudCover!.Value,
-            MaxSeeing: request.MaxSeeing!.Value
+            MaxSeeing: request.MaxSeeing!.Value,
+            MaxMoonIllumination: request.MaxMoonIllumination,
+            MinMoonDistanceDeg: request.MinMoonDistanceDeg
         );
         List<Instrument> instruments = await thisDb.Instruments.AsNoTracking().ToListAsync(cancellationToken);
 

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NightPlanner.Api.Jobs;
 using NightPlanner.Domain.Archive;
+using NightPlanner.Domain.Moon;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Plans;
@@ -54,6 +55,14 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     public DbSet<WeatherForecastHour> WeatherForecastHours
     {
         get => base.Set<WeatherForecastHour>();
+    }
+    public DbSet<MoonHour> MoonHours
+    {
+        get => base.Set<MoonHour>();
+    }
+    public DbSet<MaintenanceWindow> MaintenanceWindows
+    {
+        get => base.Set<MaintenanceWindow>();
     }
     public DbSet<NightPlan> NightPlans
     {
