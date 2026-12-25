@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NightPlanner.Api.Jobs;
+using NightPlanner.Domain.Archive;
 using NightPlanner.Domain.Nights;
 using NightPlanner.Domain.ObservationBlocks;
 using NightPlanner.Domain.Plans;
@@ -57,6 +58,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
     public DbSet<NightPlan> NightPlans
     {
         get => base.Set<NightPlan>();
+    }
+    public DbSet<ArchivedAssignment> ArchivedAssignments
+    {
+        get => base.Set<ArchivedAssignment>();
     }
     public DbSet<PlanVersion> PlanVersions
     {

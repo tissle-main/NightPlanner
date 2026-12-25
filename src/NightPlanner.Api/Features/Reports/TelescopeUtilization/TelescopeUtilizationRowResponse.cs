@@ -8,5 +8,6 @@ internal sealed record TelescopeUtilizationRowResponse(
     int ClosedMinutes,
     int CompletedMinutes,
     int ScheduledMinutes,
+    int ArchivedMinutes,
     decimal? Utilization
 );

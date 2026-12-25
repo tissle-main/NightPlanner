@@ -294,6 +294,43 @@ namespace NightPlanner.Api.Persistence.Migrations
                     b.ToTable("unscheduled_plan_blocks", (string)null);
                 });
 
+            modelBuilder.Entity("NightPlanner.Domain.Archive.ArchivedAssignment", b =>
+                {
+                    b.Property<int>("ObservationBlockId")
+                        .HasColumnType("integer")
+                        .HasColumnName("observation_block_id");
+
+                    b.Property<DateTimeOffset>("End")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end");
+
+                    b.Property<int>("InstrumentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("instrument_id");
+
+                    b.Property<DateTimeOffset>("Start")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start");
+
+                    b.Property<int>("TelescopeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("telescope_id");
+
+                    b.HasKey("ObservationBlockId")
+                        .HasName("pk_archived_assignments");
+
+                    b.HasIndex("InstrumentId", "Start")
+                        .HasDatabaseName("ix_archived_assignments_instrument_id_start");
+
+                    b.HasIndex("TelescopeId", "Start")
+                        .HasDatabaseName("ix_archived_assignments_telescope_id_start");
+
+                    b.ToTable("archived_assignments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_archived_assignments_interval", "\"end\" > start");
+                        });
+                });
+
             modelBuilder.Entity("NightPlanner.Domain.Nights.Night", b =>
                 {
                     b.Property<int>("Id")
@@ -957,6 +994,30 @@ namespace NightPlanner.Api.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_unscheduled_plan_blocks_night_plans_plan_id");
+                });
+
+            modelBuilder.Entity("NightPlanner.Domain.Archive.ArchivedAssignment", b =>
+                {
+                    b.HasOne("NightPlanner.Domain.Sites.Instrument", null)
+                        .WithMany()
+                        .HasForeignKey("InstrumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_archived_assignments_instruments_instrument_id");
+
+                    b.HasOne("NightPlanner.Domain.ObservationBlocks.ObservationBlock", null)
+                        .WithMany()
+                        .HasForeignKey("ObservationBlockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_archived_assignments_observation_blocks_observation_block_id");
+
+                    b.HasOne("NightPlanner.Domain.Sites.Telescope", null)
+                        .WithMany()
+                        .HasForeignKey("TelescopeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_archived_assignments_telescopes_telescope_id");
                 });
 
             modelBuilder.Entity("NightPlanner.Domain.Nights.Night", b =>

@@ -7,5 +7,6 @@ public sealed record TelescopeNight(
     int NightMinutes,
     int ClosedMinutes,
     int CompletedMinutes,
-    int ScheduledMinutes
+    int ScheduledMinutes,
+    int ArchivedMinutes
 );

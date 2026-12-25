@@ -21,6 +21,7 @@ internal static class TelescopeUtilizationEndpoint
             ClosedMinutes: row.ClosedMinutes,
             CompletedMinutes: row.CompletedMinutes,
             ScheduledMinutes: row.ScheduledMinutes,
+            ArchivedMinutes: row.ArchivedMinutes,
             Utilization: row.Utilization is decimal utilization ? Math.Round(utilization, UtilizationDecimals) : null
         );
     }

@@ -29,7 +29,8 @@ public static class UtilizationReport
                 NightMinutes: g.Sum(n => n.NightMinutes),
                 ClosedMinutes: g.Sum(n => n.ClosedMinutes),
                 CompletedMinutes: g.Sum(n => n.CompletedMinutes),
-                ScheduledMinutes: g.Sum(n => n.ScheduledMinutes)
+                ScheduledMinutes: g.Sum(n => n.ScheduledMinutes),
+                ArchivedMinutes: g.Sum(n => n.ArchivedMinutes)
             )
         );
         return rows.OrderBy(r => r.WeekStart).ThenBy(r => r.SiteId).ThenBy(r => r.TelescopeId).ToList();
