@@ -74,6 +74,31 @@ public sealed class Night
         }
         this.installations.Add(new InstrumentInstallation(telescope.Id, instrument.Id));
     }
+    public void Reconfigure(IReadOnlyList<(Instrument Instrument, Telescope Telescope)> configuration)
+    {
+        //The whole configuration is checked on an empty night first, so a wrong one changes nothing.
+        Night checkedNight = new()
+        {
+            SiteId = SiteId,
+        };
+        foreach((Instrument instrument, Telescope telescope) in configuration)
+        {
+            checkedNight.Install(instrument, telescope);
+        }
+
+        //An instrument that stays is moved, not installed again: the database identifies an installation by its instrument.
+        Dictionary<int, InstrumentInstallation> current = this.installations.ToDictionary(i => i.InstrumentId);
+        this.installations.RemoveAll(i => !checkedNight.IsInstalled(i.InstrumentId));
+        foreach(InstrumentInstallation installation in checkedNight.installations)
+        {
+            if(current.TryGetValue(installation.InstrumentId, out InstrumentInstallation? existing))
+            {
+                existing.MoveTo(installation.TelescopeId);
+                continue;
+            }
+            this.installations.Add(installation);
+        }
+    }
     public void RequireStarted(DateTimeOffset now)
     {
         if(now < Start)
