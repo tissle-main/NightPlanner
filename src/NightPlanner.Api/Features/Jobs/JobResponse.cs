@@ -3,6 +3,15 @@ using NightPlanner.Api.Jobs;
 
 namespace NightPlanner.Api.Features.Jobs;
 
+/// <summary>State of a background job.</summary>
+/// <param name="JobId">Identifier of the job.</param>
+/// <param name="Type">Type of the job.</param>
+/// <param name="Status">Current status.</param>
+/// <param name="Progress">Completed part, from 0 to 1.</param>
+/// <param name="StartedAt">Start of the last attempt; null before the first one.</param>
+/// <param name="FinishedAt">End of the job; null while it is not finished.</param>
+/// <param name="Result">Result of a completed job.</param>
+/// <param name="Error">Error of a failed job.</param>
 internal sealed record JobResponse(
     Guid JobId,
     string Type,
@@ -14,6 +23,9 @@ internal sealed record JobResponse(
     JobErrorResponse? Error
 )
 {
+    /// <summary>Converts a job to a response.</summary>
+    /// <param name="job">Job to convert.</param>
+    /// <returns>The converted response.</returns>
     public static JobResponse From(BackgroundJob job)
     {
         return new JobResponse(

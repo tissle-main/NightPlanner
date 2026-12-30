@@ -11,10 +11,16 @@ using NightPlanner.Domain.Programs;
 
 namespace NightPlanner.Api.Features.Reports.ProgramQuotas;
 
+/// <summary>Endpoint of the report on program quotas.</summary>
 internal static class ProgramQuotasEndpoint
 {
+    /// <summary>Decimal places of the pressure.</summary>
     private const int PressureDecimals = 4;
 
+    /// <summary>Joins the programs with the demand of their waiting blocks.</summary>
+    /// <param name="programs">Programs to select from.</param>
+    /// <param name="blocks">Blocks from which the demand is counted.</param>
+    /// <returns>Query of the responses.</returns>
     private static IQueryable<ProgramQuotaResponse> Project(IQueryable<ScienceProgram> programs, IQueryable<ObservationBlock> blocks)
     {
         var demands = blocks.Where(o => o.Status == ObservationBlockStatus.Pending && o.ProgramId != null).GroupBy(o => o.ProgramId).Select(
@@ -50,6 +56,12 @@ internal static class ProgramQuotasEndpoint
             }
         );
     }
+
+    /// <summary>Returns a page of the report.</summary>
+    /// <param name="query">Parameters of the request.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 200 with the page, or an error response.</returns>
     private static async Task<Results<Ok<PageResponse<ProgramQuotaResponse>>, ProblemHttpResult>> GetAsync(
         [AsParameters] ProgramQuotasQuery query,
         AppDbContext db,
@@ -82,6 +94,9 @@ internal static class ProgramQuotasEndpoint
         return TypedResults.Ok(new PageResponse<ProgramQuotaResponse>(items, query.Page, query.PageSize, total));
     }
 
+    /// <summary>Maps the endpoint.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapProgramQuotas(this IEndpointRouteBuilder app)
     {
         app.MapGet("/program-quotas", GetAsync);

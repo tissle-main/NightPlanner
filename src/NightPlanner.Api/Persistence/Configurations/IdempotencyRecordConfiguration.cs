@@ -4,9 +4,11 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps stored responses to the database.</summary>
 internal sealed class IdempotencyRecordConfiguration : IEntityTypeConfiguration<IdempotencyRecord>
 {
     #region IEntityTypeConfiguration<IdempotencyRecord>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<IdempotencyRecord> builder)
     {
         builder.ToTable("idempotency_records");

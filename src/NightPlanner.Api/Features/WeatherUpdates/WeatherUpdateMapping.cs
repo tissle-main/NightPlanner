@@ -4,8 +4,13 @@ using NightPlanner.Domain.Weather;
 
 namespace NightPlanner.Api.Features.WeatherUpdates;
 
+/// <summary>Conversions for weather updates.</summary>
 internal static class WeatherUpdateMapping
 {
+    /// <summary>Converts a complete hour to a domain object, which checks the values.</summary>
+    /// <param name="hour">Hour to convert.</param>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <returns>The checked forecast for the hour.</returns>
     public static WeatherForecastHour ToForecast(this ForecastHour hour, int siteId)
     {
         return new WeatherForecastHour(
@@ -17,10 +22,18 @@ internal static class WeatherUpdateMapping
             windSpeed: hour.WindSpeed!.Value
         );
     }
+
+    /// <summary>Reads the update from the job.</summary>
+    /// <param name="job">Job of the update.</param>
+    /// <returns>The update as it was submitted.</returns>
     public static WeatherUpdatePayload ReadPayload(this BackgroundJob job)
     {
         return JsonSerializer.Deserialize<WeatherUpdatePayload>(job.Payload, JsonSerializerOptions.Web)!;
     }
+
+    /// <summary>Converts the job to a response.</summary>
+    /// <param name="job">Job of the update.</param>
+    /// <returns>The converted response.</returns>
     public static WeatherUpdateResponse ToResponse(this BackgroundJob job)
     {
         return new WeatherUpdateResponse(

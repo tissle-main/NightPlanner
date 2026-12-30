@@ -10,8 +10,19 @@ using NightPlanner.Domain.ObservationBlocks;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.ChangeDependencies;
 
+/// <summary>Endpoint that replaces the dependencies of a block.</summary>
 internal static class ChangeDependenciesEndpoint
 {
+    /// <summary>Checks the rights of the user and the request and replaces the dependencies.</summary>
+    /// <param name="id">Identifier of the observation block.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <param name="user">Authenticated user of the request.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="owners">Finds out who owns the block.</param>
+    /// <param name="validator">Validator of the request.</param>
+    /// <param name="handler">Handler that does the work.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 200 with the observation block, 403 when the user does not lead the program, or an error response.</returns>
     private static async Task<Results<Ok<ObservationBlockResponse>, ForbidHttpResult, ProblemHttpResult>> ChangeAsync(
         int id,
         ChangeDependenciesRequest request,
@@ -57,6 +68,9 @@ internal static class ChangeDependenciesEndpoint
         return TypedResults.Ok(response);
     }
 
+    /// <summary>Maps the endpoint.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapChangeDependencies(this IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder endpoint = app.MapPut("/api/observation-blocks/{id:int}/dependencies", ChangeAsync);

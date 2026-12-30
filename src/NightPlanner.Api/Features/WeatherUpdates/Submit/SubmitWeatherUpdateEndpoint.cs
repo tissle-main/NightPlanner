@@ -12,11 +12,21 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Api.Features.WeatherUpdates.Submit;
 
+/// <summary>Endpoint that accepts a new forecast.</summary>
 internal static partial class SubmitWeatherUpdateEndpoint
 {
+    /// <summary>Logs an accepted update.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="updateId">Identifier of the update.</param>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="hours">Number of hours.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Accepted weather update {UpdateId} for site {SiteId}: {Hours} hours")]
     private static partial void LogAccepted(ILogger logger, Guid updateId, int siteId, int hours);
 
+    /// <summary>Returns the errors of all the hours.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="hours">Hours to convert.</param>
+    /// <returns>The errors of all the hours.</returns>
     private static List<RequestError> FindErrors(int siteId, IReadOnlyList<ForecastHour> hours)
     {
         List<RequestError> errors = [];
@@ -40,6 +50,16 @@ internal static partial class SubmitWeatherUpdateEndpoint
         }
         return errors;
     }
+
+    /// <summary>Validates the update and puts it into the job queue; a repeated update is not processed again.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <param name="validator">Validator of the request.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="queue">Queue of background jobs.</param>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 202 with the state of the update, or an error response.</returns>
     private static async Task<Results<Accepted<WeatherUpdateResponse>, ProblemHttpResult>> SubmitAsync(
         int siteId,
         SubmitWeatherUpdateRequest request,
@@ -85,6 +105,9 @@ internal static partial class SubmitWeatherUpdateEndpoint
         }
     }
 
+    /// <summary>Maps the endpoint.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapSubmitWeatherUpdate(this IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder endpoint = app.MapPost("/api/sites/{siteId:int}/weather-updates", SubmitAsync);

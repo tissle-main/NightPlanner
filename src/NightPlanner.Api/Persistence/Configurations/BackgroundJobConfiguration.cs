@@ -4,9 +4,11 @@ using NightPlanner.Api.Jobs;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps background jobs to the database.</summary>
 internal sealed class BackgroundJobConfiguration : IEntityTypeConfiguration<BackgroundJob>
 {
     #region IEntityTypeConfiguration<BackgroundJob>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<BackgroundJob> builder)
     {
         builder.ToTable("background_jobs", table =>

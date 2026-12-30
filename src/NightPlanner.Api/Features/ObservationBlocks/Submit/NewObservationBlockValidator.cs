@@ -4,8 +4,10 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.Submit;
 
+/// <summary>Validates one block of a batch.</summary>
 internal sealed class NewObservationBlockValidator : AbstractValidator<NewObservationBlock>
 {
+    /// <summary>Defines the validation rules.</summary>
     public NewObservationBlockValidator()
     {
         IRuleBuilderOptions<NewObservationBlock, string?> clientKeyRule = RuleFor(b => b.ClientKey).Must(key =>

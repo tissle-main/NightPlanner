@@ -2,8 +2,14 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Planning.TargetsOfOpportunity;
 
+/// <summary>Places a target of opportunity in one of the published plans of a site.</summary>
 public static class OpportunityPlanner
 {
+    /// <summary>Chooses the night and telescope that lose the least value, the earliest of equal ones.</summary>
+    /// <param name="nights">Nights to choose from, with their published plans.</param>
+    /// <param name="block">Target of opportunity to place.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The found place, or the reasons why each telescope cannot take the block.</returns>
     public static OpportunityOutcome Plan(IReadOnlyList<PublishedNight> nights, PlanningBlock block, CancellationToken cancellationToken)
     {
         List<TelescopeRejection> rejections = [];

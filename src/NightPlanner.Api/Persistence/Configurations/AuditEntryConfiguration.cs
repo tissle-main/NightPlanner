@@ -6,9 +6,11 @@ using NightPlanner.Domain.Programs;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps the audit log to the database.</summary>
 internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntry>
 {
     #region IEntityTypeConfiguration<AuditEntry>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<AuditEntry> builder)
     {
         builder.ToTable("audit_entries");

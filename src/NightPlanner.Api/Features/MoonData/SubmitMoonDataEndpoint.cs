@@ -11,8 +11,14 @@ using NightPlanner.Domain.Moon;
 
 namespace NightPlanner.Api.Features.MoonData;
 
+/// <summary>Endpoint that receives data about the Moon.</summary>
 internal static class SubmitMoonDataEndpoint
 {
+    /// <summary>Converts the hours and collects the errors of all of them.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="hours">Hours to convert.</param>
+    /// <param name="errors">List to which the errors are added.</param>
+    /// <returns>The hours without errors.</returns>
     private static List<MoonHour> Convert(int siteId, IReadOnlyList<MoonDataHour?> hours, List<RequestError> errors)
     {
         List<MoonHour> converted = [];
@@ -36,6 +42,15 @@ internal static class SubmitMoonDataEndpoint
         }
         return converted;
     }
+
+    /// <summary>Validates and stores the data.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <param name="validator">Validator of the request.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="handler">Handler that does the work.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 200 with the numbers of stored hours, or an error response.</returns>
     private static async Task<Results<Ok<MoonDataResponse>, ProblemHttpResult>> SubmitAsync(
         int siteId,
         SubmitMoonDataRequest request,
@@ -63,6 +78,9 @@ internal static class SubmitMoonDataEndpoint
         return TypedResults.Ok(await handler.HandleAsync(siteId, hours, cancellationToken));
     }
 
+    /// <summary>Maps the endpoints of the feature.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapMoonDataEndpoints(this IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder endpoint = app.MapPost("/api/sites/{siteId:int}/moon-data", SubmitAsync);

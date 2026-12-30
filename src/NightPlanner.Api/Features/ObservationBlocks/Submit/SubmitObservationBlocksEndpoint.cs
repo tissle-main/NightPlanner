@@ -12,8 +12,19 @@ using NightPlanner.Domain.Programs;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.Submit;
 
+/// <summary>Endpoint that submits a batch of blocks to a program.</summary>
 internal static class SubmitObservationBlocksEndpoint
 {
+    /// <summary>Checks the rights of the user and the request and saves the blocks.</summary>
+    /// <param name="programId">Identifier of the program.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <param name="user">Authenticated user of the request.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="authorization">Checks the rights of the user.</param>
+    /// <param name="validator">Validator of the request.</param>
+    /// <param name="handler">Handler that does the work.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 201 with the identifiers of the blocks, 403 when the user does not lead the program, or an error response.</returns>
     private static async Task<Results<Created<SubmitObservationBlocksResponse>, ForbidHttpResult, ProblemHttpResult>> SubmitAsync(
         int programId,
         SubmitObservationBlocksRequest request,
@@ -56,6 +67,9 @@ internal static class SubmitObservationBlocksEndpoint
         );
     }
 
+    /// <summary>Maps the endpoint.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapSubmitObservationBlocks(this IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder endpoint = app.MapPost("/api/programs/{programId:int}/observation-blocks", SubmitAsync);

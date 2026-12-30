@@ -3,12 +3,25 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.DataGen.Internal;
 
+/// <summary>Generates maintenance windows of the telescopes.</summary>
 internal static class MaintenanceGenerator
 {
+    /// <summary>Probability of a window for a telescope and a night, in percent.</summary>
     private const int ChancePercent = 5;
+
+    /// <summary>Shortest window, in hours.</summary>
     private const int MinHours = 2;
+
+    /// <summary>Longest window, in hours.</summary>
     private const int MaxHours = 6;
 
+    /// <summary>Generates windows that do not overlap the planned observations.</summary>
+    /// <param name="profile">Amounts of data to generate.</param>
+    /// <param name="catalog">Generated sites, telescopes, instruments and targets.</param>
+    /// <param name="schedule">Generated nights.</param>
+    /// <param name="slots">Planned observations that must not be disturbed.</param>
+    /// <param name="seed">Number that determines the generated values.</param>
+    /// <returns>The generated maintenance windows.</returns>
     public static List<MaintenanceWindow> Generate(
         ScaleProfile profile,
         Catalog catalog,

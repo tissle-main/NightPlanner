@@ -6,9 +6,11 @@ using NightPlanner.Domain.Weather;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps the weather forecast to the database.</summary>
 internal sealed class WeatherForecastHourConfiguration : IEntityTypeConfiguration<WeatherForecastHour>
 {
     #region IEntityTypeConfiguration<WeatherForecastHour>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<WeatherForecastHour> builder)
     {
         builder.ToTable("weather_forecast_hours", table =>

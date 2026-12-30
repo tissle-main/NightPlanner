@@ -10,8 +10,18 @@ using NightPlanner.Api.Persistence;
 
 namespace NightPlanner.Api.Features.MaintenanceWindows.Create;
 
+/// <summary>Endpoint that adds a maintenance window.</summary>
 internal static class CreateMaintenanceWindowEndpoint
 {
+    /// <summary>Validates the request and adds the window.</summary>
+    /// <param name="telescopeId">Identifier of the telescope.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <param name="user">Authenticated user of the request.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="validator">Validator of the request.</param>
+    /// <param name="handler">Handler that does the work.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 201 with the added window and the changes of the plans, or an error response.</returns>
     private static async Task<Results<Created<CreatedMaintenanceWindowResponse>, ProblemHttpResult>> CreateAsync(
         int telescopeId,
         CreateMaintenanceWindowRequest request,
@@ -35,6 +45,9 @@ internal static class CreateMaintenanceWindowEndpoint
         return TypedResults.Created(BrowseMaintenanceWindowsEndpoint.PathOf(telescopeId), created);
     }
 
+    /// <summary>Maps the endpoint.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapCreateMaintenanceWindow(this IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder endpoint = app.MapPost("/api/telescopes/{telescopeId:int}/maintenance-windows", CreateAsync);

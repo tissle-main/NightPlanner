@@ -9,6 +9,12 @@ using NightPlanner.Domain.Series;
 
 namespace NightPlanner.Api.Features.Series.Expire;
 
+/// <summary>Processes the missed instances of series.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisPublished">Changes blocks that are in published plans.</param>
+/// <param name="thisCalendar">Finds the current dates of nights.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class SeriesExpiryHandler(
     AppDbContext thisDb,
     PublishedBlocks thisPublished,
@@ -18,6 +24,12 @@ internal sealed partial class SeriesExpiryHandler(
 )
 {
     #region Static
+    /// <summary>Logs the missed and cancelled instances of a series.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="seriesId">Identifier of the series.</param>
+    /// <param name="missed">Number of missed instances.</param>
+    /// <param name="cancelled">Number of cancelled blocks.</param>
+    /// <param name="status">New state of the series.</param>
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Series {SeriesId}: {Missed} instances missed, {Cancelled} cancelled, status {Status}"
@@ -26,6 +38,12 @@ internal sealed partial class SeriesExpiryHandler(
     #endregion
 
     #region Instance
+    /// <summary>Marks the missed instances under the locks and notifies the owner when the series fails.</summary>
+    /// <param name="seriesId">Identifier of the series.</param>
+    /// <param name="instanceIds">Identifiers of the instances.</param>
+    /// <param name="firstOpenNight">First night that has not ended; the earlier ones have passed.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The missed and cancelled instances.</returns>
     private async Task<SeriesExpiry> ExpireAsync(int seriesId, int[] instanceIds, DateOnly firstOpenNight, CancellationToken cancellationToken)
     {
         CadenceSeries series = await thisDb.CadenceSeries.SingleAsync(s => s.Id == seriesId, cancellationToken);
@@ -55,6 +73,10 @@ internal sealed partial class SeriesExpiryHandler(
         LogExpired(thisLogger, series.Id, expiry.Missed.Count, cancelledIds.Length, series.Status);
         return expiry;
     }
+
+    /// <summary>Returns the series with instances to process.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The series with instances to process.</returns>
     public async Task<IReadOnlyList<int>> FindDueAsync(CancellationToken cancellationToken)
     {
         if(await thisCalendar.FindFirstOpenAsync(thisTimeProvider.GetUtcNow(), cancellationToken) is not DateOnly firstOpenNight)
@@ -69,6 +91,11 @@ internal sealed partial class SeriesExpiryHandler(
         ).Select(s => s.Id);
         return await due.Order().ToListAsync(cancellationToken);
     }
+
+    /// <summary>Processes one series and removes its missed and cancelled instances from the plans.</summary>
+    /// <param name="seriesId">Identifier of the series.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     public async Task HandleAsync(int seriesId, CancellationToken cancellationToken)
     {
         if(await thisCalendar.FindFirstOpenAsync(thisTimeProvider.GetUtcNow(), cancellationToken) is not DateOnly firstOpenNight)

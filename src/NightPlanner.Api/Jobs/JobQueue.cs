@@ -5,8 +5,19 @@ using NightPlanner.Api.Persistence;
 
 namespace NightPlanner.Api.Jobs;
 
+/// <summary>Adds jobs to the queue.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisSignal">Wakes up the workers.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
 internal sealed class JobQueue(AppDbContext thisDb, JobSignal thisSignal, TimeProvider thisTimeProvider)
 {
+    /// <summary>Adds a job and wakes up a worker; returns the stored job when the identifier is already used.</summary>
+    /// <param name="id">Identifier of the job; a job that already has it is not added again.</param>
+    /// <param name="type">Type of the job.</param>
+    /// <param name="partitionKey">Key of the partition.</param>
+    /// <param name="payload">Parameters of the job in JSON.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The added job, or the stored one when the identifier is already used.</returns>
     public async Task<BackgroundJob> EnqueueAsync(Guid id, string type, string partitionKey, string payload, CancellationToken cancellationToken)
     {
         await using IDbContextTransaction transaction = await thisDb.Database.BeginTransactionAsync(cancellationToken);

@@ -3,12 +3,24 @@ using NightPlanner.Planning.Strategies;
 
 namespace NightPlanner.Planning.Consortium;
 
+/// <summary>Plans one night for several sites that share programs and blocks.</summary>
 public static class ConsortiumPlanner
 {
+    /// <summary>Returns the assignments of all the other sites.</summary>
+    /// <param name="sites">Plannings of all the sites.</param>
+    /// <param name="site">Site whose own assignments are left out.</param>
+    /// <returns>The assignments of all the other sites.</returns>
     private static List<PlannedAssignment> AssignedElsewhere(SitePlanning[] sites, SitePlanning site)
     {
         return sites.Where(s => s != site).SelectMany(s => s.Assignments).ToList();
     }
+
+    /// <summary>Runs the work for every index in parallel and returns the results in the order of the indexes.</summary>
+    /// <typeparam name="T">Type of the results.</typeparam>
+    /// <param name="count">Number of indexes.</param>
+    /// <param name="work">Work to run; receives the index.</param>
+    /// <param name="options">Settings of the parallel run.</param>
+    /// <returns>The results in the order of the indexes.</returns>
     private static async Task<T[]> RunAsync<T>(int count, Func<int, CancellationToken, T> work, ParallelOptions options)
     {
         //Every result has a place of its own, so the order in which the sites are finished does not matter.
@@ -24,6 +36,18 @@ public static class ConsortiumPlanner
         );
         return results;
     }
+
+    /// <summary>Builds consistent drafts for all the sites.</summary>
+    /// <param name="snapshots">Planning data of each site.</param>
+    /// <param name="strategyName">Name of the planning strategy.</param>
+    /// <param name="optimizeOrder">Whether to reduce the overhead by changing the order of observations.</param>
+    /// <param name="degreeOfParallelism">Largest number of sites planned at the same time.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The drafts of the sites.</returns>
+    /// <remarks>
+    /// The sites are planned in parallel, each within its own share, and then use up what is left one after another. The result does not depend on
+    /// the degree of parallelism.
+    /// </remarks>
     public static async Task<IReadOnlyList<SiteDraft>> BuildAsync(
         IReadOnlyList<SiteSnapshot> snapshots,
         string strategyName,

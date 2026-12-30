@@ -9,8 +9,14 @@ using NightPlanner.Domain.ObservationBlocks;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.Browse;
 
+/// <summary>Endpoints for reading observation blocks.</summary>
 internal static class BrowseObservationBlocksEndpoints
 {
+    /// <summary>Returns a page of the blocks that match the query.</summary>
+    /// <param name="query">Parameters of the request.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 200 with the page, or an error response.</returns>
     private static async Task<Results<Ok<PageResponse<ObservationBlockResponse>>, ProblemHttpResult>> GetBlocksAsync(
         [AsParameters] ObservationBlockQuery query,
         AppDbContext db,
@@ -65,6 +71,12 @@ internal static class BrowseObservationBlocksEndpoints
         List<ObservationBlockResponse> items = await paged.ToResponses().ToListAsync(cancellationToken);
         return TypedResults.Ok(new PageResponse<ObservationBlockResponse>(items, query.Page, query.PageSize, total));
     }
+
+    /// <summary>Returns one block.</summary>
+    /// <param name="id">Identifier of the observation block.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 200 with the observation block, or an error response.</returns>
     private static async Task<Results<Ok<ObservationBlockResponse>, ProblemHttpResult>> GetBlockAsync(
         int id,
         AppDbContext db,
@@ -76,6 +88,9 @@ internal static class BrowseObservationBlocksEndpoints
         return block is null ? ProblemResults.NotFound(ObservationBlockCodes.NotFound, "Observation block", id) : TypedResults.Ok(block);
     }
 
+    /// <summary>Maps the endpoints of this class.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapBrowseObservationBlocks(this IEndpointRouteBuilder app)
     {
         RouteGroupBuilder group = app.MapGroup("/api/observation-blocks").WithTags("Observation blocks");

@@ -3,8 +3,10 @@ using NightPlanner.Api.Infrastructure.Errors;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.ChangeDependencies;
 
+/// <summary>Validates the list of dependencies.</summary>
 internal sealed class ChangeDependenciesValidator : AbstractValidator<ChangeDependenciesRequest>
 {
+    /// <summary>Defines the validation rules.</summary>
     public ChangeDependenciesValidator()
     {
         RuleFor(r => r.Dependencies).NotNull().WithErrorCode(RequestErrors.FieldRequiredCode);

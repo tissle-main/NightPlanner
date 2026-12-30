@@ -10,6 +10,10 @@ using NightPlanner.Planning.Dependencies;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.ChangeDependencies;
 
+/// <summary>Replaces the dependencies of a block and keeps the graph free of cycles.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class ChangeDependenciesHandler(
     AppDbContext thisDb,
     TimeProvider thisTimeProvider,
@@ -17,11 +21,20 @@ internal sealed partial class ChangeDependenciesHandler(
 )
 {
     #region Static
+    /// <summary>Logs changed dependencies.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="observationBlockId">Identifier of the observation block.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Changed the dependencies of observation block {ObservationBlockId}")]
     private static partial void LogChanged(ILogger logger, int observationBlockId);
     #endregion
 
     #region Instance
+    /// <summary>Returns the cycle that the new dependencies would create, or null when there is none.</summary>
+    /// <param name="blockId">Identifier of the observation block.</param>
+    /// <param name="programId">Identifier of the program.</param>
+    /// <param name="predecessorIds">Identifiers of the new predecessors.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The cycle that the new dependencies would create, or null when there is none.</returns>
     private async Task<IReadOnlyList<string>?> FindCycleAsync(
         int blockId,
         int programId,
@@ -41,6 +54,14 @@ internal sealed partial class ChangeDependenciesHandler(
         IReadOnlyList<int>? cycle = DependencyCycle.Find([blockId], id => predecessors.GetValueOrDefault(id) ?? []);
         return cycle?.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
     }
+
+    /// <summary>Replaces the dependencies or returns the reasons why it is not possible.</summary>
+    /// <param name="blockId">Identifier of the observation block.</param>
+    /// <param name="programId">Identifier of the program.</param>
+    /// <param name="requested">All the new dependencies.</param>
+    /// <param name="userId">Identifier of the user who makes the change.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The errors or the cycle that did not allow the change; empty after a success.</returns>
     public async Task<DependencyChangeOutcome> HandleAsync(
         int blockId,
         int programId,

@@ -1,7 +1,13 @@
 namespace NightPlanner.Planning.Dependencies;
 
+/// <summary>Search for a cycle in a dependency graph.</summary>
 public static class DependencyCycle
 {
+    /// <summary>Returns the nodes of a cycle reachable from the roots, or null when there is none.</summary>
+    /// <typeparam name="TNode">Type of the nodes of the graph.</typeparam>
+    /// <param name="roots">Nodes to start the search from.</param>
+    /// <param name="predecessorsOf">Returns the direct predecessors of a node.</param>
+    /// <returns>The nodes of a cycle reachable from the roots, or null when there is none.</returns>
     public static IReadOnlyList<TNode>? Find<TNode>(IEnumerable<TNode> roots, Func<TNode, IReadOnlyList<TNode>> predecessorsOf) where TNode : notnull
     {
         //Depth-first search with an explicit stack: a chain of 100 000 blocks would overflow the call stack.

@@ -5,9 +5,11 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps sites to the database.</summary>
 internal sealed class SiteConfiguration : IEntityTypeConfiguration<Site>
 {
     #region IEntityTypeConfiguration<Site>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Site> builder)
     {
         builder.HasKey(s => s.Id);

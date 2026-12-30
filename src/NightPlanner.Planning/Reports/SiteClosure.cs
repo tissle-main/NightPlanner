@@ -3,8 +3,13 @@ using NightPlanner.Domain.Weather;
 
 namespace NightPlanner.Planning.Reports;
 
+/// <summary>Counts the time when a site cannot observe.</summary>
 public static class SiteClosure
 {
+    /// <summary>Returns how long the site is closed during the night, in minutes; time without a forecast counts as closed.</summary>
+    /// <param name="night">Time of the night.</param>
+    /// <param name="forecast">Weather forecast of the site.</param>
+    /// <returns>The closed time, in minutes.</returns>
     public static int MinutesOf(TimeInterval night, IEnumerable<WeatherForecastHour> forecast)
     {
         //Counting the open time makes the time without a forecast closed.

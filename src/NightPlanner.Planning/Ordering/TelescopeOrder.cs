@@ -4,9 +4,15 @@ using NightPlanner.Planning.Strategies;
 
 namespace NightPlanner.Planning.Ordering;
 
+/// <summary>Search for a better order of the observations of one telescope.</summary>
 internal sealed class TelescopeOrder
 {
     #region Static
+    /// <summary>Returns the time required between each ordered pair of assignments, in minutes.</summary>
+    /// <param name="assignments">Assignments of one telescope.</param>
+    /// <param name="rules">Rules of planning.</param>
+    /// <param name="conditions">Conditions of the night.</param>
+    /// <returns>The time required between each ordered pair of assignments, in minutes.</returns>
     private static int[,] MeasureGaps(List<PlannedAssignment> assignments, RuleSet rules, NightConditions conditions)
     {
         //Only for the assignments of one telescope: a matrix of all targets would have millions of values, almost all of them unused.
@@ -26,13 +32,29 @@ internal sealed class TelescopeOrder
     #endregion
 
     #region Instance
+    /// <summary>Plan that is being improved.</summary>
     private readonly PlanState plan;
+
+    /// <summary>Search for possible starts.</summary>
     private readonly PlacementSearch search;
+
+    /// <summary>Initial assignments of the telescope, ordered by start.</summary>
     private readonly List<PlannedAssignment> assignments;
+
+    /// <summary>Starts that the conditions of the night allow for each assignment.</summary>
     private readonly List<StartWindows> possibleStarts;
+
+    /// <summary>Assignments of other telescopes that depend on the ones of this telescope.</summary>
     private readonly IReadOnlyList<PlannedAssignment> dependentsElsewhere;
+
+    /// <summary>Time required between each ordered pair of assignments, in minutes.</summary>
     private readonly int[,] gaps;
 
+    /// <summary>Collects what does not change while the orders are compared.</summary>
+    /// <param name="telescopeId">Telescope whose observations are reordered.</param>
+    /// <param name="plan">Plan whose telescope is optimized.</param>
+    /// <param name="search">Search with the possible starts of the blocks.</param>
+    /// <param name="rules">Rules of planning.</param>
     public TelescopeOrder(int telescopeId, PlanState plan, PlacementSearch search, RuleSet rules)
     {
         this.plan = plan;
@@ -46,6 +68,9 @@ internal sealed class TelescopeOrder
         this.gaps = MeasureGaps(this.assignments, rules, plan.Conditions);
     }
 
+    /// <summary>Returns the overhead of an order, in minutes.</summary>
+    /// <param name="order">Positions of the assignments in the order of observation.</param>
+    /// <returns>The overhead of an order, in minutes.</returns>
     private int OverheadOf(int[] order)
     {
         int minutes = 0;
@@ -55,11 +80,17 @@ internal sealed class TelescopeOrder
         }
         return minutes;
     }
+
+    /// <summary>Tells whether the assignment is still possible at its current time.</summary>
+    /// <param name="assignment">Assignment to look at.</param>
+    /// <returns><c>true</c> if the assignment is still possible at its current time; otherwise, <c>false</c>.</returns>
     private bool CanStay(PlannedAssignment assignment)
     {
         StartWindows start = StartWindows.Of([new StartRange(assignment.Start, assignment.Start)]);
         return !this.search.RestrictAlone(assignment.Block, assignment.Slot, start).IsEmpty;
     }
+
+    /// <summary>Removes the assignments of the telescope from the plan.</summary>
     private void Clear()
     {
         foreach(PlannedAssignment assignment in this.assignments)
@@ -67,6 +98,10 @@ internal sealed class TelescopeOrder
             this.plan.Remove(assignment.Block.Id);
         }
     }
+
+    /// <summary>Places the assignments in the given order, or changes nothing when that is not possible.</summary>
+    /// <param name="order">Positions of the assignments in the order of observation.</param>
+    /// <returns><c>true</c> if the assignments were moved; <c>false</c> if the order is not possible.</returns>
     private bool TryPlace(int[] order)
     {
         //Every block starts as early as it can. For a fixed order nothing is gained by a later start: it only delays the next ones.
@@ -109,6 +144,10 @@ internal sealed class TelescopeOrder
             }
         }
     }
+
+    /// <summary>Places the best possible order with a smaller overhead and returns it, or null when there is none.</summary>
+    /// <param name="order">Positions of the assignments in the order of observation.</param>
+    /// <returns>The placed order, or null when there is no better one.</returns>
     private int[]? PlaceBetter(int[] order)
     {
         //The overhead is much cheaper to find than the times, so only the orders that improve it are tried, the best ones first.
@@ -116,6 +155,11 @@ internal sealed class TelescopeOrder
         IEnumerable<(int[] Order, int Overhead)> moves = OrderMoves.From(order).Select(o => (o, OverheadOf(o)));
         return moves.Where(m => m.Overhead < current).OrderBy(m => m.Overhead).Select(m => m.Order).FirstOrDefault(TryPlace);
     }
+
+    /// <summary>Improves the order while that is possible and tells whether the overhead became smaller.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns><c>true</c> if the overhead became smaller; otherwise, <c>false</c>.</returns>
+    /// <exception cref="UnreachableException">A possible order of the assignments cannot be placed again.</exception>
     public bool Improve(CancellationToken cancellationToken)
     {
         int[] initial = Enumerable.Range(0, this.assignments.Count).ToArray();

@@ -31,6 +31,7 @@
 
 @code
 {
+    /// <inheritdoc />
     protected override Task OnInitializedAsync()
     {
         return RunAsync(Session.StartAsync);
@@ -39,8 +40,12 @@
 
 @code
 {
+    /// <summary>Why the last sign-in failed; null when there is no error.</summary>
     private string? error;
 
+    /// <summary>Signs in and keeps the error, if any, to show it on the page.</summary>
+    /// <param name="signIn">Sign-in to run.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     private async Task RunAsync(Func<Task> signIn)
     {
         try
@@ -53,6 +58,10 @@
             this.error = exception.Message;
         }
     }
+
+    /// <summary>Signs in as the user chosen in the list.</summary>
+    /// <param name="args">Event with the identifier of the user.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     private Task ChangeUserAsync(ChangeEventArgs args)
     {
         return RunAsync(Task() => Session.SignInAsync(args.Value?.ToString() ?? string.Empty));

@@ -3,9 +3,13 @@ using NightPlanner.Api.Infrastructure.Errors;
 
 namespace NightPlanner.Api.Features.TargetsOfOpportunity;
 
+/// <summary>Validates a target of opportunity.</summary>
 internal sealed class CreateTooValidator : AbstractValidator<CreateTooRequest>
 {
     #region Static
+    /// <summary>Tells whether the window is short enough; a missing bound has an error of its own.</summary>
+    /// <param name="request">Request to validate.</param>
+    /// <returns><c>true</c> if the window is short enough; otherwise, <c>false</c>.</returns>
     private static bool HasUrgentWindow(CreateTooRequest request)
     {
         return request.Deadline - request.WindowStart is not TimeSpan window || window <= TimeSpan.FromDays(CreateTooRequest.MaxWindowDays);
@@ -13,6 +17,7 @@ internal sealed class CreateTooValidator : AbstractValidator<CreateTooRequest>
     #endregion
 
     #region Instance
+    /// <summary>Defines the validation rules.</summary>
     public CreateTooValidator()
     {
         RuleFor(r => r.TargetId).NotNull().WithErrorCode(RequestErrors.FieldRequiredCode);

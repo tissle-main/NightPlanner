@@ -3,11 +3,18 @@ using NightPlanner.DataGen;
 
 namespace NightPlanner.Api.Seeding;
 
+/// <summary>Arguments of the seed command.</summary>
+/// <param name="Options">Options of the generated data.</param>
+/// <param name="Reset">Whether to replace the existing data.</param>
 internal sealed record SeedArguments(GenerationOptions Options, bool Reset)
 {
     #region Static
+    /// <summary>Help on the arguments.</summary>
     public const string Usage = "seed [--scale small|medium] [--seed <number>] [--date yyyy-MM-dd] [--reset]";
 
+    /// <summary>Reads the arguments, or returns null when they are wrong.</summary>
+    /// <param name="args">Arguments from the command line.</param>
+    /// <returns>The arguments, or null when they are wrong.</returns>
     public static SeedArguments? Parse(IReadOnlyList<string> args)
     {
         DataScale scale = DataScale.Small;

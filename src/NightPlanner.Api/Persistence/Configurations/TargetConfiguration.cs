@@ -5,9 +5,11 @@ using NightPlanner.Domain.Targets;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps targets to the database.</summary>
 internal sealed class TargetConfiguration : IEntityTypeConfiguration<Target>
 {
     #region IEntityTypeConfiguration<Target>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Target> builder)
     {
         builder.ToTable(table =>

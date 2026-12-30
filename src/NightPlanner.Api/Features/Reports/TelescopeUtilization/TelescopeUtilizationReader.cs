@@ -11,8 +11,14 @@ using NightPlanner.Planning.Reports;
 
 namespace NightPlanner.Api.Features.Reports.TelescopeUtilization;
 
+/// <summary>Loads the use of telescopes by night.</summary>
+/// <param name="thisDb">Database of the application.</param>
 internal sealed class TelescopeUtilizationReader(AppDbContext thisDb)
 {
+    /// <summary>Loads the weather forecast by night.</summary>
+    /// <param name="nights">Query of the nights of the report.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The weather forecast by night.</returns>
     private async Task<ILookup<int, WeatherForecastHour>> LoadForecastAsync(IQueryable<Night> nights, CancellationToken cancellationToken)
     {
         //A forecast interval lasts an hour, so the one that covers the start of a night begins less than an hour before it.
@@ -25,6 +31,11 @@ internal sealed class TelescopeUtilizationReader(AppDbContext thisDb)
         var hours = await query.AsNoTracking().ToListAsync(cancellationToken);
         return hours.ToLookup(h => h.NightId, h => h.Hour);
     }
+
+    /// <summary>Loads the completed and planned time by night and telescope.</summary>
+    /// <param name="nights">Query of the nights of the report.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The time by night and telescope.</returns>
     private async Task<Dictionary<(int NightId, int TelescopeId), ObservedMinutes>> LoadObservedAsync(
         IQueryable<Night> nights,
         CancellationToken cancellationToken
@@ -72,6 +83,11 @@ internal sealed class TelescopeUtilizationReader(AppDbContext thisDb)
         var minutes = await query.ToListAsync(cancellationToken);
         return minutes.ToDictionary(m => (m.NightId, m.TelescopeId), m => new ObservedMinutes(m.Completed, m.Scheduled));
     }
+
+    /// <summary>Loads the imported time by night and telescope.</summary>
+    /// <param name="nights">Query of the nights of the report.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The time by night and telescope, in minutes.</returns>
     private async Task<Dictionary<(int NightId, int TelescopeId), int>> LoadArchivedAsync(
         IQueryable<Night> nights,
         CancellationToken cancellationToken
@@ -101,6 +117,12 @@ internal sealed class TelescopeUtilizationReader(AppDbContext thisDb)
         var minutes = await query.ToListAsync(cancellationToken);
         return minutes.ToDictionary(m => (m.NightId, m.TelescopeId), m => (int)m.Minutes);
     }
+
+    /// <summary>Returns the use of every telescope on every night of the period.</summary>
+    /// <param name="from">First night.</param>
+    /// <param name="to">End of the period, exclusive.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The use of every telescope on every night of the period.</returns>
     public async Task<List<TelescopeNight>> ReadAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         //One snapshot for all queries: otherwise a plan could be combined with a forecast that has already replaced it.

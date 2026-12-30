@@ -40,6 +40,7 @@ else
 
 @code
 {
+    /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
         try
@@ -55,6 +56,9 @@ else
 
 @code
 {
+    /// <summary>Loaded sites; null while they are loading.</summary>
     private List<SiteResponse>? sites;
+
+    /// <summary>Why the sites could not be loaded; null when there is no error.</summary>
     private string? error;
 }

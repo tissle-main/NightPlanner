@@ -7,8 +7,16 @@ using NightPlanner.Api.Infrastructure.Security;
 
 namespace NightPlanner.Api.Features.Plans.Publish;
 
+/// <summary>Endpoint that publishes a draft.</summary>
 internal static class PublishPlanEndpoint
 {
+    /// <summary>Publishes the draft; a repeated request with the same idempotency key gets the stored response.</summary>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="idempotencyKey">Key by which a repeated request is recognized; null when it is not given.</param>
+    /// <param name="user">Authenticated user of the request.</param>
+    /// <param name="handler">Handler that does the work.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 200 with the plan, or an error response.</returns>
     private static async Task<Results<Ok<PlanResponse>, ProblemHttpResult>> PublishAsync(
         Guid planId,
         [FromHeader(Name = IdempotentRequest.HeaderName)] string? idempotencyKey,
@@ -26,6 +34,9 @@ internal static class PublishPlanEndpoint
         return outcome.ToResult(planId);
     }
 
+    /// <summary>Maps the endpoint.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapPublishPlan(this IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder endpoint = app.MapPost("/api/plans/{planId:guid}/publish", PublishAsync);

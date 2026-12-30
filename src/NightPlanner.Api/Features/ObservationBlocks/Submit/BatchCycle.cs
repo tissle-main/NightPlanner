@@ -2,8 +2,12 @@ using NightPlanner.Planning.Dependencies;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.Submit;
 
+/// <summary>Search for a dependency cycle within a submitted batch.</summary>
 internal static class BatchCycle
 {
+    /// <summary>Returns the client keys of a cycle, or null when there is none.</summary>
+    /// <param name="items">Blocks of the batch.</param>
+    /// <returns>The client keys of a cycle, or null when there is none.</returns>
     public static IReadOnlyList<string>? Find(IReadOnlyList<NewObservationBlock> items)
     {
         //Only the edges between new blocks can close a cycle: existing blocks cannot depend on blocks that do not exist yet.

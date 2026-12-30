@@ -6,9 +6,11 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps archived observations to the database.</summary>
 internal sealed class ArchivedAssignmentConfiguration : IEntityTypeConfiguration<ArchivedAssignment>
 {
     #region IEntityTypeConfiguration<ArchivedAssignment>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<ArchivedAssignment> builder)
     {
         builder.ToTable("archived_assignments", table =>

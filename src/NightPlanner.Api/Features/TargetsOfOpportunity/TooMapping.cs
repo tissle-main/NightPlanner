@@ -5,12 +5,20 @@ using NightPlanner.Planning.TargetsOfOpportunity;
 
 namespace NightPlanner.Api.Features.TargetsOfOpportunity;
 
+/// <summary>Conversions for targets of opportunity.</summary>
 internal static class TooMapping
 {
+    /// <summary>Converts an assignment to a place.</summary>
+    /// <param name="assignment">Assignment to convert.</param>
+    /// <returns>The converted response.</returns>
     private static TooPlaceResponse ToPlace(DraftAssignment assignment)
     {
         return new TooPlaceResponse(assignment.TelescopeId, assignment.InstrumentId, assignment.Start, assignment.End);
     }
+
+    /// <summary>Converts a displaced assignment.</summary>
+    /// <param name="displaced">Displaced assignment to convert.</param>
+    /// <returns>The converted response.</returns>
     private static DisplacedBlockResponse ToResponse(DisplacedAssignment displaced)
     {
         return new DisplacedBlockResponse(
@@ -21,6 +29,13 @@ internal static class TooMapping
             Replacement: displaced.Replacement is null ? null : ToPlace(displaced.Replacement)
         );
     }
+
+    /// <summary>Converts the found place to a response.</summary>
+    /// <param name="placement">Found place of the target.</param>
+    /// <param name="blockId">Identifier of the observation block.</param>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <returns>The converted response.</returns>
     public static TooResponse ToResponse(this OpportunityPlacement placement, int blockId, Guid planId, int siteId)
     {
         return new TooResponse(
@@ -36,6 +51,10 @@ internal static class TooMapping
             Displaced: placement.Displaced.Select(ToResponse).ToList()
         );
     }
+
+    /// <summary>Converts a new block to the form used by the planning.</summary>
+    /// <param name="block">New target of opportunity.</param>
+    /// <returns>The converted object.</returns>
     public static PlanningBlock ToPlanning(this ObservationBlock block)
     {
         return new PlanningBlock(

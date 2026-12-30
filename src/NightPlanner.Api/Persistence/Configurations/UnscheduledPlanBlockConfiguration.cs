@@ -6,9 +6,11 @@ using NightPlanner.Planning.Rules;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps unplanned blocks to the database.</summary>
 internal sealed class UnscheduledPlanBlockConfiguration : IEntityTypeConfiguration<UnscheduledPlanBlock>
 {
     #region IEntityTypeConfiguration<UnscheduledPlanBlock>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<UnscheduledPlanBlock> builder)
     {
         builder.ToTable("unscheduled_plan_blocks");

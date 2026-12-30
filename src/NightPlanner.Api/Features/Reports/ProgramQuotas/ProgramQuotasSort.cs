@@ -3,11 +3,17 @@ using NightPlanner.Api.Features.ObservationBlocks.Browse;
 
 namespace NightPlanner.Api.Features.Reports.ProgramQuotas;
 
+/// <summary>Sorting of the quota report.</summary>
 internal static class ProgramQuotasSort
 {
+    /// <summary>Supported fields, for error messages.</summary>
     public const string Fields = "programId, name, category, allocatedMinutes, usedMinutes, reservedMinutes, remainingMinutes, "
         + "pendingDemandMinutes, pressure";
 
+    /// <summary>Sorts the rows, or returns null when the field is not supported.</summary>
+    /// <param name="quotas">Rows to sort.</param>
+    /// <param name="sort">Field to sort by, with a minus for the descending order; null for the default order.</param>
+    /// <returns>The sorted rows, or null when the field is not supported.</returns>
     public static IQueryable<ProgramQuotaResponse>? Apply(IQueryable<ProgramQuotaResponse> quotas, string? sort)
     {
         //The ID is always the last key, so that pages stay stable when the main key repeats.

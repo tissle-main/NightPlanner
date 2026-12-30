@@ -2,8 +2,13 @@ using NightPlanner.Domain.ObservationBlocks;
 
 namespace NightPlanner.Planning.Snapshots;
 
+/// <summary>Turns the data of a published plan into the data for planning it anew.</summary>
 internal static class UnplannedSnapshot
 {
+    /// <summary>Returns the snapshot as if the plan had not been published: its scheduled blocks wait again and their minutes are free.</summary>
+    /// <param name="snapshot">Planning data of the night.</param>
+    /// <param name="published">Assignments of the published plan.</param>
+    /// <returns>The snapshot as if the plan had not been published: its scheduled blocks wait again and their minutes are free.</returns>
     public static PlanningSnapshot WithoutPlan(this PlanningSnapshot snapshot, IReadOnlyList<DraftAssignment> published)
     {
         //The rules describe a plan that is not counted anywhere yet, while the blocks of a published plan are already scheduled

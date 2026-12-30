@@ -3,23 +3,45 @@ using NightPlanner.Domain.Weather;
 
 namespace NightPlanner.DataGen.Internal;
 
+/// <summary>Generates plausible data about the Moon.</summary>
 internal static class MoonGenerator
 {
+    /// <summary>Time between two new moons, in days.</summary>
     private const double SynodicMonthDays = 29.530588;
+
+    /// <summary>Length of the year, in days.</summary>
     private const double YearDays = 365.2422;
+
+    /// <summary>Full circle, in degrees.</summary>
     private const double FullCircleDeg = 360d;
+
+    /// <summary>Rotation of the sky, in degrees per hour.</summary>
     private const double DegreesPerHour = 15d;
+
+    /// <summary>Tilt of the ecliptic to the celestial equator, in degrees.</summary>
     private const double ObliquityDeg = 23.4;
 
+    /// <summary>Known new moon from which the phase is counted.</summary>
     private static readonly DateTimeOffset NewMoon = new(2000, 1, 6, 18, 14, 0, TimeSpan.Zero);
+
+    /// <summary>Known March equinox from which the position of the Sun is counted.</summary>
     private static readonly DateTimeOffset Equinox = new(2000, 3, 20, 7, 35, 0, TimeSpan.Zero);
 
+    /// <summary>Rounds an angle and brings it into the range from 0 to 360 degrees.</summary>
+    /// <param name="degrees">Angle, in degrees.</param>
+    /// <returns>The angle from 0 inclusive to 360 degrees exclusive.</returns>
     private static double Normalize(double degrees)
     {
         double angle = Math.Round(degrees % FullCircleDeg, 2);
         double positive = angle < 0 ? angle + FullCircleDeg : angle;
         return positive >= FullCircleDeg ? 0d : positive;
     }
+
+    /// <summary>Calculates the Moon for one hour of a night.</summary>
+    /// <param name="context">Night with its generated data.</param>
+    /// <param name="latitude">Latitude of the site, in degrees.</param>
+    /// <param name="hour">Start of the hour, UTC.</param>
+    /// <returns>The data about the Moon for the hour.</returns>
     private static MoonHour HourOf(NightContext context, int latitude, DateTimeOffset hour)
     {
         //A plausible Moon, not an ephemeris: a circular orbit along the ecliptic, with the middle of the night taken as local midnight.
@@ -44,6 +66,11 @@ internal static class MoonGenerator
             declinationDeg: declination
         );
     }
+
+    /// <summary>Generates data for every hour that has a weather forecast.</summary>
+    /// <param name="schedule">Generated nights.</param>
+    /// <param name="catalog">Generated sites, telescopes, instruments and targets.</param>
+    /// <returns>The data about the Moon by site and hour.</returns>
     public static List<MoonHour> Generate(NightSchedule schedule, Catalog catalog)
     {
         //The weather already covers every hour that a night touches.

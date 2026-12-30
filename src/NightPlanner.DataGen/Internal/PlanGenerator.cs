@@ -2,8 +2,15 @@ using NightPlanner.Domain.Plans;
 
 namespace NightPlanner.DataGen.Internal;
 
+/// <summary>Turns the generated slots into plans.</summary>
 internal static class PlanGenerator
 {
+    /// <summary>Creates plans with their versions and brings the blocks to the matching statuses.</summary>
+    /// <param name="schedule">Generated nights.</param>
+    /// <param name="slots">Slots of the planned observations.</param>
+    /// <param name="workload">Generated programs and observation blocks.</param>
+    /// <param name="seed">Number that determines the generated values.</param>
+    /// <returns>The plans and the versions of the published ones.</returns>
     public static (List<NightPlan> Plans, List<PlanVersion> Versions) Generate(
         NightSchedule schedule,
         IReadOnlyList<Slot> slots,

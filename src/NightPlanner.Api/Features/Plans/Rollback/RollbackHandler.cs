@@ -9,6 +9,13 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Api.Features.Plans.Rollback;
 
+/// <summary>Restores an earlier version of a published plan.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisOpener">Opens the plans for a change.</param>
+/// <param name="thisLoader">Loader of the planning data.</param>
+/// <param name="thisReader">Reader of the data.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class RollbackHandler(
     AppDbContext thisDb,
     PlanOpener thisOpener,
@@ -19,15 +26,32 @@ internal sealed partial class RollbackHandler(
 )
 {
     #region Static
+    /// <summary>Logs a rollback.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="number">Number of the version.</param>
+    /// <param name="added">Number of added items.</param>
+    /// <param name="moved">Number of moved blocks.</param>
+    /// <param name="removed">Number of removed assignments.</param>
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Rolled plan {PlanId} back to version {Number}: {Added} added, {Moved} moved, {Removed} removed"
     )]
     private static partial void LogRolledBack(ILogger logger, Guid planId, int number, int added, int moved, int removed);
 
+    /// <summary>Logs a rollback rejected by the rules.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="number">Number of the version.</param>
+    /// <param name="violations">Number of broken rules.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Plan {PlanId} was not rolled back to version {Number}: {Violations} rule violations")]
     private static partial void LogRejected(ILogger logger, Guid planId, int number, int violations);
 
+    /// <summary>Returns what has to change; blocks whose observation has begun stay in place.</summary>
+    /// <param name="version">Version to restore.</param>
+    /// <param name="opened">Plan to change, with everything the change needs.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <returns>The assignments to add, remove and move.</returns>
     private static PlanDiff FindChanges(PlanVersion version, OpenedPlan opened, DateTimeOffset now)
     {
         IReadOnlyList<PlanVersionAssignment> current = opened.Plan.CopyAssignments();
@@ -36,6 +60,10 @@ internal sealed partial class RollbackHandler(
         IEnumerable<PlanVersionAssignment> begun = current.Where(a => a.Start < now || opened.Blocks[a.ObservationBlockId].IsExecuted);
         return version.RestoreOver(current, begun.Select(a => a.ObservationBlockId).ToHashSet());
     }
+
+    /// <summary>Applies the changes to the plan and the statuses of the blocks.</summary>
+    /// <param name="changes">Assignments to add, remove and move.</param>
+    /// <param name="opened">Plan to change, with everything the change needs.</param>
     private static void Apply(PlanDiff changes, OpenedPlan opened)
     {
         foreach(PlanVersionAssignment removed in changes.Removed)
@@ -56,6 +84,11 @@ internal sealed partial class RollbackHandler(
     #endregion
 
     #region Instance
+    /// <summary>Restores the version as a new one or returns the reasons why it is not possible.</summary>
+    /// <param name="version">Version to restore.</param>
+    /// <param name="userId">Identifier of the user who makes the change.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The restored plan, or the reasons why the rollback is not possible.</returns>
     public async Task<PlanChangeOutcome> HandleAsync(PlanVersion version, string userId, CancellationToken cancellationToken)
     {
         await using IDbContextTransaction transaction = await thisDb.Database.BeginTransactionAsync(cancellationToken);

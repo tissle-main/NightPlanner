@@ -3,12 +3,21 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Planning.Strategies;
 
+/// <summary>Improves a greedy plan by replacing less valuable blocks with more valuable ones.</summary>
 internal sealed class LocalSearchStrategy : IPlanningStrategy
 {
     #region Static
+    /// <summary>Largest number of passes over the unplanned blocks.</summary>
     private const int MaxPasses = 20;
+
+    /// <summary>Name of the strategy in the API.</summary>
     public const string StrategyName = "local-search";
 
+    /// <summary>Returns the starts worth trying for a block.</summary>
+    /// <param name="possible">Starts that the conditions of the night allow.</param>
+    /// <param name="afterPredecessors">Starts that remain after the other rules, without the distance to other assignments.</param>
+    /// <param name="separations">Starts that other assignments make impossible.</param>
+    /// <returns>The starts worth trying for a block.</returns>
     private static SortedSet<int> CandidateStarts(StartWindows possible, StartWindows afterPredecessors, IReadOnlyList<Separation> separations)
     {
         //The set of displaced blocks changes only at the borders of the forbidden ranges, so the other starts add nothing.
@@ -32,6 +41,12 @@ internal sealed class LocalSearchStrategy : IPlanningStrategy
             }
         }
     }
+
+    /// <summary>Returns the possible replacements that make the plan more valuable.</summary>
+    /// <param name="block">Observation block.</param>
+    /// <param name="plan">Plan of the night.</param>
+    /// <param name="search">Search for possible places in the plan.</param>
+    /// <returns>The possible replacements that make the plan more valuable.</returns>
     private static IEnumerable<Swap> FindSwaps(PlanningBlock block, PlanState plan, PlacementSearch search)
     {
         int value = plan.Conditions.ValueOf(block);
@@ -51,6 +66,13 @@ internal sealed class LocalSearchStrategy : IPlanningStrategy
             }
         }
     }
+
+    /// <summary>Applies the replacement when the rules allow it, otherwise leaves the plan unchanged.</summary>
+    /// <param name="swap">Replacement to apply.</param>
+    /// <param name="plan">Plan to improve in place.</param>
+    /// <param name="search">Search for possible places in the plan.</param>
+    /// <param name="fill">Greedy filling of the free time.</param>
+    /// <returns><c>true</c> if the replacement was applied; otherwise, <c>false</c>.</returns>
     private static bool TryApply(Swap swap, PlanState plan, PlacementSearch search, GreedyFill fill)
     {
         if(swap.Displaced.Any(d => fill.HasPlannedDependents(d.Block)))
@@ -72,6 +94,14 @@ internal sealed class LocalSearchStrategy : IPlanningStrategy
         }
         return false;
     }
+
+    /// <summary>Tries every unplanned block once and tells whether the plan has improved.</summary>
+    /// <param name="blocks">Blocks to try, in the order of trying.</param>
+    /// <param name="plan">Plan to improve in place.</param>
+    /// <param name="search">Search for possible places in the plan.</param>
+    /// <param name="fill">Greedy filling of the free time.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns><c>true</c> if the plan became more valuable; otherwise, <c>false</c>.</returns>
     private static bool Improve(
         IReadOnlyList<PlanningBlock> blocks,
         PlanState plan,
@@ -98,11 +128,13 @@ internal sealed class LocalSearchStrategy : IPlanningStrategy
     #endregion
 
     #region IPlanningStrategy
+    /// <inheritdoc />
     public string Name
     {
         get => StrategyName;
     }
 
+    /// <inheritdoc />
     public void Fill(PlanState plan, PlacementSearch search, CancellationToken cancellationToken)
     {
         GreedyFill fill = new(plan, search);

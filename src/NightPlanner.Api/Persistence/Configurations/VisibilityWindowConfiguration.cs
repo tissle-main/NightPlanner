@@ -5,9 +5,11 @@ using NightPlanner.Domain.Targets;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps visibility windows to the database.</summary>
 internal sealed class VisibilityWindowConfiguration : IEntityTypeConfiguration<VisibilityWindow>
 {
     #region IEntityTypeConfiguration<VisibilityWindow>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<VisibilityWindow> builder)
     {
         builder.ToTable(table =>

@@ -6,9 +6,11 @@ using NightPlanner.Domain.Series;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps notifications to the database.</summary>
 internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 {
     #region IEntityTypeConfiguration<Notification>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Notification> builder)
     {
         builder.ToTable("notifications");

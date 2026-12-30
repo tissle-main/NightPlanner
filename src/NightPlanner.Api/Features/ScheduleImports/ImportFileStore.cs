@@ -6,6 +6,11 @@ using NightPlanner.Api.Persistence;
 
 namespace NightPlanner.Api.Features.ScheduleImports;
 
+/// <summary>Keeps uploaded files on disk until their jobs are done.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisOptions">Settings of imports.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class ImportFileStore(
     AppDbContext thisDb,
     IOptions<ImportOptions> thisOptions,
@@ -14,20 +19,37 @@ internal sealed partial class ImportFileStore(
 )
 {
     #region Static
+    /// <summary>Extension of the stored files.</summary>
     private const string Extension = ".import";
+
+    /// <summary>Size of the file buffer, in bytes.</summary>
     private const int BufferSize = 128 * 1024;
 
+    /// <summary>Age after which a file without a job is considered abandoned.</summary>
     private static readonly TimeSpan MaxUploadTime = TimeSpan.FromDays(1);
 
+    /// <summary>Logs a file that could not be deleted.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="exception">Error that occurred.</param>
+    /// <param name="jobId">Identifier of the job.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The file of import {JobId} could not be deleted; a later import deletes it")]
     private static partial void LogNotDeleted(ILogger logger, Exception exception, Guid jobId);
     #endregion
 
     #region Instance
+    /// <summary>Returns the path of the file of a job.</summary>
+    /// <param name="jobId">Identifier of the job.</param>
+    /// <returns>The path of the file of a job.</returns>
     private string PathOf(Guid jobId)
     {
         return Path.Combine(thisOptions.Value.Directory, jobId.ToString("N", CultureInfo.InvariantCulture) + Extension);
     }
+
+    /// <summary>Saves the content; an incomplete file is deleted.</summary>
+    /// <param name="jobId">Identifier of the job.</param>
+    /// <param name="content">Content of the file.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     public async Task SaveAsync(Guid jobId, Stream content, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(thisOptions.Value.Directory);
@@ -42,6 +64,10 @@ internal sealed partial class ImportFileStore(
             throw;
         }
     }
+
+    /// <summary>Opens the file of a job, or returns null when there is none.</summary>
+    /// <param name="jobId">Identifier of the job.</param>
+    /// <returns>Stream for reading the file, or null when there is none.</returns>
     public FileStream? Open(Guid jobId)
     {
         try
@@ -53,6 +79,9 @@ internal sealed partial class ImportFileStore(
             return null;
         }
     }
+
+    /// <summary>Deletes the file of a job if there is one; a failure is only logged.</summary>
+    /// <param name="jobId">Identifier of the job.</param>
     public void Delete(Guid jobId)
     {
         try
@@ -69,6 +98,10 @@ internal sealed partial class ImportFileStore(
             LogNotDeleted(thisLogger, exception, jobId);
         }
     }
+
+    /// <summary>Deletes the files that no job needs any more.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     public async Task DeleteAbandonedAsync(CancellationToken cancellationToken)
     {
         //A job that was cancelled in the queue or interrupted never gets to delete its own file. A file without a job belongs to an upload:

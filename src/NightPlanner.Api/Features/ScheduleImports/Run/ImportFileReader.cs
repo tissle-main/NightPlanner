@@ -4,8 +4,13 @@ using NightPlanner.Planning.ScheduleImports;
 
 namespace NightPlanner.Api.Features.ScheduleImports.Run;
 
+/// <summary>Reads records from a JSON array or from NDJSON.</summary>
 internal static class ImportFileReader
 {
+    /// <summary>Returns the first significant byte of the file, or null when there is none.</summary>
+    /// <param name="file">Content of the file.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The first significant byte of the file, or null when there is none.</returns>
     private static async Task<byte?> FindFirstByteAsync(Stream file, CancellationToken cancellationToken)
     {
         byte[] buffer = new byte[4096];
@@ -34,6 +39,12 @@ internal static class ImportFileReader
             return value is not ((byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n' or 0xEF or 0xBB or 0xBF);
         }
     }
+
+    /// <summary>Reads the records one by one without loading the whole file.</summary>
+    /// <param name="file">Content of the file.</param>
+    /// <param name="options">Settings for reading JSON.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The records in the order of the file.</returns>
     public static async IAsyncEnumerable<ImportRecord> ReadAsync(
         Stream file,
         JsonSerializerOptions options,

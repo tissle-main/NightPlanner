@@ -8,8 +8,15 @@ using NightPlanner.Planning.Scoring;
 
 namespace NightPlanner.Api.Features.Plans;
 
+/// <summary>Reads plans for responses.</summary>
+/// <param name="thisDb">Database of the application.</param>
 internal sealed class PlanReader(AppDbContext thisDb)
 {
+    /// <summary>Calculates the value of a stored plan.</summary>
+    /// <param name="plan">Plan of the night.</param>
+    /// <param name="night">Night with its installed instruments.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The value of the plan.</returns>
     private async Task<decimal> CalculateValueAsync(NightPlan plan, Night night, CancellationToken cancellationToken)
     {
         int[] blockIds = plan.Assignments.Select(a => a.ObservationBlockId).ToArray();
@@ -33,12 +40,22 @@ internal sealed class PlanReader(AppDbContext thisDb)
             return (ObservationScore.Of(b.Category, b.TimeCritical, submittedOn, night.Date), b.DurationMinutes);
         }));
     }
+
+    /// <summary>Returns which blocks of the plan are targets of opportunity.</summary>
+    /// <param name="plan">Plan of the night.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Identifiers of the blocks that are targets of opportunity.</returns>
     private async Task<HashSet<int>> FindTargetsOfOpportunityAsync(NightPlan plan, CancellationToken cancellationToken)
     {
         int[] blockIds = plan.Assignments.Select(a => a.ObservationBlockId).ToArray();
         IQueryable<int> targets = thisDb.ObservationBlocks.Where(o => blockIds.Contains(o.Id) && o.ProgramId == null).Select(o => o.Id);
         return await targets.ToHashSetAsync(cancellationToken);
     }
+
+    /// <summary>Reads the counts of the unplanned blocks and their first page.</summary>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The numbers of blocks by reason with the first page of the blocks.</returns>
     private async Task<UnscheduledResponse> ReadUnscheduledAsync(Guid planId, CancellationToken cancellationToken)
     {
         IQueryable<UnscheduledPlanBlock> unscheduled = thisDb.UnscheduledPlanBlocks.Where(u => u.PlanId == planId);
@@ -59,6 +76,14 @@ internal sealed class PlanReader(AppDbContext thisDb)
             Total: first.Total
         );
     }
+
+    /// <summary>Reads a page of the unplanned blocks, optionally with one reason only.</summary>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="reason">Code of the reason to filter by; null for all of them.</param>
+    /// <param name="page">Page number, starting from one.</param>
+    /// <param name="pageSize">Number of items on a page.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The page of the unplanned blocks.</returns>
     public async Task<PageResponse<UnscheduledBlockResponse>> ReadUnscheduledPageAsync(
         Guid planId,
         string? reason,
@@ -78,6 +103,11 @@ internal sealed class PlanReader(AppDbContext thisDb)
         List<UnscheduledBlockResponse> items = await projection.ToListAsync(cancellationToken);
         return new PageResponse<UnscheduledBlockResponse>(items, page, pageSize, total);
     }
+
+    /// <summary>Reads a plan, or returns null when it does not exist.</summary>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The plan, or null when it does not exist.</returns>
     public async Task<PlanResponse?> ReadAsync(Guid planId, CancellationToken cancellationToken)
     {
         NightPlan? plan = await thisDb.NightPlans.AsNoTracking().SingleOrDefaultAsync(p => p.Id == planId, cancellationToken);

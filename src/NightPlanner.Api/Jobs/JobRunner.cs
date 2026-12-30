@@ -7,6 +7,12 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Api.Jobs;
 
+/// <summary>Takes jobs from the queue and runs them.</summary>
+/// <param name="thisScopes">Creates a scope of services for each piece of work.</param>
+/// <param name="thisMetrics">Metrics of background jobs.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisOptions">Settings of background jobs.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class JobRunner(
     IServiceScopeFactory thisScopes,
     JobMetrics thisMetrics,
@@ -16,27 +22,60 @@ internal sealed partial class JobRunner(
 )
 {
     #region Static
+    /// <summary>Logs the end of an attempt.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="jobId">Identifier of the job.</param>
+    /// <param name="jobType">Type of the job.</param>
+    /// <param name="attempt">Number of the attempt, starting from one.</param>
+    /// <param name="status">Status of the job.</param>
+    /// <param name="elapsedMs">Time taken, in milliseconds.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} of type {JobType} finished attempt {Attempt} as {Status} in {ElapsedMs} ms")]
     private static partial void LogFinished(ILogger logger, Guid jobId, string jobType, int attempt, JobStatus status, double elapsedMs);
 
+    /// <summary>Logs a failed attempt.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="exception">Error that occurred.</param>
+    /// <param name="jobId">Identifier of the job.</param>
+    /// <param name="jobType">Type of the job.</param>
+    /// <param name="attempt">Number of the attempt, starting from one.</param>
     [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId} of type {JobType} failed on attempt {Attempt}")]
     private static partial void LogFailed(ILogger logger, Exception exception, Guid jobId, string jobType, int attempt);
 
+    /// <summary>Logs a job cancelled before its start.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="jobId">Identifier of the job.</param>
+    /// <param name="jobType">Type of the job.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} of type {JobType} was cancelled before it started")]
     private static partial void LogCancelled(ILogger logger, Guid jobId, string jobType);
 
+    /// <summary>Logs an attempt whose job was taken over by another worker.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="attempt">Number of the attempt, starting from one.</param>
+    /// <param name="jobId">Identifier of the job.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "Attempt {Attempt} of job {JobId} was abandoned: another worker has taken the job over")]
     private static partial void LogAbandoned(ILogger logger, int attempt, Guid jobId);
 
+    /// <summary>Returns the jobs that are waiting or running.</summary>
+    /// <param name="db">Database of the application.</param>
+    /// <returns>The jobs that are waiting or running.</returns>
     private static IQueryable<BackgroundJob> Unfinished(AppDbContext db)
     {
         return db.BackgroundJobs.Where(j => j.Status == JobStatus.Queued || j.Status == JobStatus.Running);
     }
+
+    /// <summary>Returns the partitions with unfinished jobs, the longest waiting first.</summary>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The partitions with unfinished jobs, the longest waiting first.</returns>
     private static async Task<List<string>> FindPartitionsAsync(AppDbContext db, CancellationToken cancellationToken)
     {
         var partitions = Unfinished(db).GroupBy(j => j.PartitionKey).Select(g => new { g.Key, First = g.Min(j => j.Sequence) });
         return await partitions.OrderBy(p => p.First).Select(p => p.Key).ToListAsync(cancellationToken);
     }
+
+    /// <summary>Continues the trace of the request that created the job.</summary>
+    /// <param name="job">Job that is being done.</param>
+    /// <returns>The started activity.</returns>
     private static Activity StartActivity(BackgroundJob job)
     {
         //The logs of the job get the correlation ID of the request that created it.
@@ -50,11 +89,22 @@ internal sealed partial class JobRunner(
     #endregion
 
     #region Instance
+    /// <summary>Returns the time of the next attempt; the delay doubles every time.</summary>
+    /// <param name="attempts">Number of attempts already made.</param>
+    /// <returns>The time of the next attempt.</returns>
     private DateTimeOffset NextAttemptAt(int attempts)
     {
         //5, 10, 20 and 40 seconds by default: a short outage must not use up all the attempts.
         return thisTimeProvider.GetUtcNow() + (thisOptions.Value.RetryDelay * Math.Pow(2, attempts - 1));
     }
+
+    /// <summary>Decides what happens to the job after an error; returns false when another worker has taken it over.</summary>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="jobId">Identifier of the job.</param>
+    /// <param name="attempt">Number of the attempt, starting from one.</param>
+    /// <param name="exception">Error that occurred.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns><c>true</c> if the result of the attempt was saved; <c>false</c> if another worker has taken the job over.</returns>
     private async Task<bool> TryHandleFailureAsync(
         AppDbContext db,
         Guid jobId,
@@ -102,6 +152,13 @@ internal sealed partial class JobRunner(
             return false;
         }
     }
+
+    /// <summary>Runs one attempt of the job.</summary>
+    /// <param name="services">Services of the application.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="job">Job that is being done.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     private async Task RunAsync(IServiceProvider services, AppDbContext db, BackgroundJob job, CancellationToken cancellationToken)
     {
         using Activity activity = StartActivity(job);
@@ -165,6 +222,10 @@ internal sealed partial class JobRunner(
             return job.Status == JobStatus.Running && !JobTypes.IsRestartedAfterInterruption(job.Type);
         }
     }
+
+    /// <summary>Runs the next job that is ready and tells whether there was one.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns><c>true</c> if a job was run; otherwise, <c>false</c>.</returns>
     public async Task<bool> RunNextAsync(CancellationToken cancellationToken)
     {
         await using AsyncServiceScope scope = thisScopes.CreateAsyncScope();
@@ -202,6 +263,10 @@ internal sealed partial class JobRunner(
         }
         return false;
     }
+
+    /// <summary>Records the number of unfinished jobs of every type.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     public async Task RecordQueueSizeAsync(CancellationToken cancellationToken)
     {
         await using AsyncServiceScope scope = thisScopes.CreateAsyncScope();

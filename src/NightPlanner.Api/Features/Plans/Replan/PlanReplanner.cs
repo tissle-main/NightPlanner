@@ -10,9 +10,17 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Api.Features.Plans.Replan;
 
+/// <summary>Adapts published plans after the weather or the availability of telescopes has changed.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisLoader">Loader of the planning data.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
 internal sealed class PlanReplanner(AppDbContext thisDb, PlanningSnapshotLoader thisLoader, TimeProvider thisTimeProvider)
 {
     #region Static
+    /// <summary>Applies the removals to the plan and returns the blocks to the queue.</summary>
+    /// <param name="removal">Assignments to remove.</param>
+    /// <param name="opened">Plan to change, with everything the change needs.</param>
+    /// <param name="reason">Why the blocks leave the plan.</param>
     private static void Remove(NightRemoval removal, OpenedPlan opened, ReturnReason reason)
     {
         foreach(RemovedAssignment removed in removal.Removed)
@@ -25,6 +33,12 @@ internal sealed class PlanReplanner(AppDbContext thisDb, PlanningSnapshotLoader 
     #endregion
 
     #region Instance
+    /// <summary>Removes the assignments that became impossible.</summary>
+    /// <param name="opened">Plan to change, with everything the change needs.</param>
+    /// <param name="trigger">Event that makes the plans change.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The removed assignments.</returns>
     private async Task<NightRemoval> RemoveAsync(
         OpenedPlan opened,
         ReplanTrigger trigger,
@@ -48,6 +62,12 @@ internal sealed class PlanReplanner(AppDbContext thisDb, PlanningSnapshotLoader 
         await thisDb.SaveChangesAsync(cancellationToken);
         return removal;
     }
+
+    /// <summary>Applies the additions to the plan and schedules the blocks.</summary>
+    /// <param name="refill">Assignments to add.</param>
+    /// <param name="opened">Plan to change, with everything the change needs.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     private async Task AddAsync(NightRefill refill, OpenedPlan opened, CancellationToken cancellationToken)
     {
         int[] ids = refill.Added.Select(a => a.BlockId).ToArray();
@@ -65,6 +85,13 @@ internal sealed class PlanReplanner(AppDbContext thisDb, PlanningSnapshotLoader 
         await thisDb.SaveChangesAsync(cancellationToken);
         await thisDb.RemoveUnscheduledAsync(opened.Plan.Id, ids, cancellationToken);
     }
+
+    /// <summary>Fills the free time of the plan.</summary>
+    /// <param name="opened">Plan to change, with everything the change needs.</param>
+    /// <param name="removedIds">Identifiers of the blocks that were just removed from the plan.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The added assignments.</returns>
     private async Task<NightRefill> FillAsync(
         OpenedPlan opened,
         IReadOnlyCollection<int> removedIds,
@@ -85,6 +112,12 @@ internal sealed class PlanReplanner(AppDbContext thisDb, PlanningSnapshotLoader 
         await AddAsync(refill, opened, cancellationToken);
         return refill;
     }
+
+    /// <summary>Changes the opened plans within the current transaction and returns what was changed.</summary>
+    /// <param name="plans">Opened plans.</param>
+    /// <param name="trigger">Event that makes the plans change.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The changes of each plan.</returns>
     public async Task<IReadOnlyList<ReplannedNight>> ReplanAsync(
         IReadOnlyList<OpenedPlan> plans,
         ReplanTrigger trigger,

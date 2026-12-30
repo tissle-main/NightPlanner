@@ -7,13 +7,16 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps plans and their assignments to the database.</summary>
 internal sealed class NightPlanConfiguration : IEntityTypeConfiguration<NightPlan>
 {
     #region Static
+    /// <summary>Name of the index that allows only one published plan per night.</summary>
     public const string PublishedPlanIndex = "ux_night_plans_published_night";
     #endregion
 
     #region IEntityTypeConfiguration<NightPlan>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<NightPlan> builder)
     {
         builder.HasKey(p => p.Id);

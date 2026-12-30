@@ -11,11 +11,26 @@ using NightPlanner.Planning.Strategies;
 
 namespace NightPlanner.Api.Features.Forecasts.Submit;
 
+/// <summary>Endpoint that starts a forecast.</summary>
 internal static class SubmitForecastEndpoint
 {
+    /// <summary>Queue partition of all forecasts, so that they run one at a time.</summary>
     private const string PartitionKey = "forecast";
+
+    /// <summary>Longest horizon, in nights.</summary>
     public const int MaxNights = 30;
 
+    /// <summary>Checks the parameters and puts the forecast into the job queue.</summary>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="calendar">Finds the current dates of nights.</param>
+    /// <param name="queue">Queue of background jobs.</param>
+    /// <param name="timeProvider">Source of the current time.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <param name="from">First night; the next one when it is not given.</param>
+    /// <param name="nights">Number of nights.</param>
+    /// <param name="fairness">Whether programs that lag behind their share get a bonus.</param>
+    /// <param name="strategy">Name of the planning strategy.</param>
+    /// <returns>Response 202 with the job, or an error response.</returns>
     private static async Task<Results<Accepted<JobResponse>, ProblemHttpResult>> SubmitAsync(
         AppDbContext db,
         NightCalendar calendar,
@@ -61,6 +76,9 @@ internal static class SubmitForecastEndpoint
         return TypedResults.Accepted(JobsFeature.PathOf(job.Id), JobResponse.From(job));
     }
 
+    /// <summary>Maps the endpoint.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapSubmitForecast(this IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder endpoint = app.MapPost("/api/forecasts", SubmitAsync);
