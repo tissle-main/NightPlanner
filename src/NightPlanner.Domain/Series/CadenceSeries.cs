@@ -6,15 +6,35 @@ using NightPlanner.Domain.Programs;
 
 namespace NightPlanner.Domain.Series;
 
+/// <summary>Repeated observation of a target: a fixed number of instances at regular intervals of nights.</summary>
+/// <param name="programId">Program that owns the series.</param>
+/// <param name="instanceCount">Number of instances.</param>
+/// <param name="periodNights">Nights between neighbouring instances.</param>
+/// <param name="toleranceNights">How many nights earlier or later than its middle night an instance can be observed.</param>
+/// <param name="anchorNight">Middle night of the first instance.</param>
 public sealed class CadenceSeries(int programId, int instanceCount, int periodNights, int toleranceNights, DateOnly anchorNight)
 {
     #region Static
+    /// <summary>Part of the instances that may be missed: one out of this many.</summary>
     private const int AllowedMissesDivisor = 3;
+
+    /// <summary>Smallest number of instances.</summary>
     public const int MinInstances = 2;
+
+    /// <summary>Largest number of instances.</summary>
     public const int MaxInstances = 20;
+
+    /// <summary>Shortest period, in nights.</summary>
     public const int MinPeriodNights = 1;
+
+    /// <summary>Longest period, in nights.</summary>
     public const int MaxPeriodNights = 30;
 
+    /// <summary>Requires a tolerance with which the nights of neighbouring instances do not overlap.</summary>
+    /// <param name="toleranceNights">How many nights earlier or later than its middle night an instance can be observed.</param>
+    /// <param name="periodNights">Nights between neighbouring instances.</param>
+    /// <returns>The checked value.</returns>
+    /// <exception cref="DomainException">The tolerance is negative or too large for the period.</exception>
     private static int RequireTolerance(int toleranceNights, int periodNights)
     {
         if(!IsWithinPeriod())
@@ -32,6 +52,14 @@ public sealed class CadenceSeries(int programId, int instanceCount, int periodNi
             return toleranceNights >= 0 && toleranceNights < periodNights - toleranceNights;
         }
     }
+
+    /// <summary>Requires an anchor with which all the nights of the series fit into the calendar.</summary>
+    /// <param name="anchorNight">Middle night of the first instance.</param>
+    /// <param name="instanceCount">Number of instances in the series.</param>
+    /// <param name="periodNights">Nights between neighbouring instances.</param>
+    /// <param name="toleranceNights">How many nights earlier or later than its middle night an instance can be observed.</param>
+    /// <returns>The checked value.</returns>
+    /// <exception cref="DomainException">Some of the nights are outside the calendar.</exception>
     private static DateOnly RequireAnchor(DateOnly anchorNight, int instanceCount, int periodNights, int toleranceNights)
     {
         long first = (long)anchorNight.DayNumber - toleranceNights;
@@ -47,6 +75,11 @@ public sealed class CadenceSeries(int programId, int instanceCount, int periodNi
             return first < DateOnly.MinValue.DayNumber || last > DateOnly.MaxValue.DayNumber;
         }
     }
+
+    /// <summary>Tells whether too many instances were missed for the series to be useful.</summary>
+    /// <param name="instanceCount">Number of instances in the series.</param>
+    /// <param name="missedCount">Number of missed instances.</param>
+    /// <returns><c>true</c> if too many instances were missed for the series to be useful; otherwise, <c>false</c>.</returns>
     public static bool IsFailed(int instanceCount, int missedCount)
     {
         return missedCount > instanceCount / AllowedMissesDivisor;
@@ -54,8 +87,13 @@ public sealed class CadenceSeries(int programId, int instanceCount, int periodNi
     #endregion
 
     #region Instance
+    /// <summary>Identifier assigned by the database.</summary>
     public int Id { get; internal init; }
+
+    /// <summary>Program that owns the series.</summary>
     public int ProgramId { get; private set; } = programId;
+
+    /// <summary>Number of instances.</summary>
     public int InstanceCount { get; private set; } = Guard.InRange(
         value: instanceCount,
         min: MinInstances,
@@ -63,6 +101,8 @@ public sealed class CadenceSeries(int programId, int instanceCount, int periodNi
         code: ErrorCodes.SeriesInstancesInvalid,
         name: "Number of instances"
     );
+
+    /// <summary>Nights between neighbouring instances.</summary>
     public int PeriodNights { get; private set; } = Guard.InRange(
         value: periodNights,
         min: MinPeriodNights,
@@ -70,15 +110,28 @@ public sealed class CadenceSeries(int programId, int instanceCount, int periodNi
         code: ErrorCodes.SeriesPeriodInvalid,
         name: "Period nights"
     );
+
+    /// <summary>How many nights earlier or later than its middle night an instance can be observed.</summary>
     public int ToleranceNights { get; private set; } = RequireTolerance(toleranceNights, periodNights);
+
+    /// <summary>Middle night of the first instance.</summary>
     public DateOnly AnchorNight { get; private set; } = RequireAnchor(anchorNight, instanceCount, periodNights, toleranceNights);
+
+    /// <summary>Current state of the series.</summary>
     public SeriesStatus Status { get; private set; } = SeriesStatus.Active;
 
+    /// <summary>Returns the nights on which the instance with this zero-based index can be observed.</summary>
+    /// <param name="index">Zero-based position of the instance in the series.</param>
+    /// <returns>The nights on which the instance with this zero-based index can be observed.</returns>
     public NightRange NightsOf(int index)
     {
         DateOnly middle = AnchorNight.AddDays(index * PeriodNights);
         return new NightRange(middle.AddDays(-ToleranceNights), middle.AddDays(ToleranceNights));
     }
+
+    /// <summary>Throws when the first instance could be observed before the next night.</summary>
+    /// <param name="nextNight">Earliest night on which the series can start.</param>
+    /// <exception cref="DomainException">The series would start too early.</exception>
     public void RequireNotBefore(DateOnly nextNight)
     {
         DateOnly first = NightsOf(0).First;
@@ -93,6 +146,11 @@ public sealed class CadenceSeries(int programId, int instanceCount, int periodNi
             );
         }
     }
+
+    /// <summary>Creates the blocks of all the instances from a template.</summary>
+    /// <param name="template">Common properties of the instances.</param>
+    /// <param name="submittedAt">Moment of submission.</param>
+    /// <returns>The new blocks in the order of the instances.</returns>
     public IReadOnlyList<ObservationBlock> CreateInstances(SeriesTemplate template, DateTimeOffset submittedAt)
     {
         return Enumerable.Range(0, InstanceCount).Select(Create).ToList();
@@ -116,6 +174,13 @@ public sealed class CadenceSeries(int programId, int instanceCount, int periodNi
             return instance;
         }
     }
+
+    /// <summary>Marks the overdue instances as missed and, if the series has failed, cancels the ones that have not started.</summary>
+    /// <param name="instances">Observation blocks of the series.</param>
+    /// <param name="program">Program that owns the series.</param>
+    /// <param name="firstOpenNight">First night that has not ended; the earlier ones have passed.</param>
+    /// <returns>The missed and cancelled instances.</returns>
+    /// <exception cref="DomainException">The instances belong to another program.</exception>
     public SeriesExpiry Expire(IReadOnlyList<ObservationBlock> instances, ScienceProgram program, DateOnly firstOpenNight)
     {
         //An instance that was being observed when the series failed can return to pending later. It is cancelled like the others.
