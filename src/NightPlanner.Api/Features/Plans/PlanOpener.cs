@@ -8,8 +8,15 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Features.Plans;
 
+/// <summary>Locks plans and loads them for a change.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <remarks>All changes take locks in the same order, first nights and then programs, so they cannot block each other forever.</remarks>
 internal sealed class PlanOpener(AppDbContext thisDb)
 {
+    /// <summary>Locks the nights and loads their published plans.</summary>
+    /// <param name="nightIds">Identifiers of the nights.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The published plans of the nights; a night without one is left out.</returns>
     private async Task<List<NightPlan>> LockPublishedAsync(IReadOnlyCollection<int> nightIds, CancellationToken cancellationToken)
     {
         //The same order of locks as for one plan, with the nights by identifier.
@@ -17,6 +24,12 @@ internal sealed class PlanOpener(AppDbContext thisDb)
         IQueryable<NightPlan> published = thisDb.NightPlans.Where(p => nightIds.Contains(p.NightId) && p.Status == NightPlanStatus.Published);
         return await published.OrderBy(p => p.NightId).ToListAsync(cancellationToken);
     }
+
+    /// <summary>Locks the programs of the blocks and loads everything that belongs to the plans.</summary>
+    /// <param name="plans">Locked plans.</param>
+    /// <param name="extraBlockIds">Blocks to load in addition to those of the plans.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The opened plans.</returns>
     private async Task<List<OpenedPlan>> LoadAsync(
         IReadOnlyList<NightPlan> plans,
         IReadOnlyCollection<int> extraBlockIds,
@@ -43,6 +56,12 @@ internal sealed class PlanOpener(AppDbContext thisDb)
         }
         return opened;
     }
+
+    /// <summary>Opens one plan with additional blocks; returns null when the plan does not exist.</summary>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="extraBlockIds">Blocks to load in addition to those of the plans.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The opened plan, or null when it does not exist.</returns>
     public async Task<OpenedPlan?> OpenAsync(Guid planId, IReadOnlyCollection<int> extraBlockIds, CancellationToken cancellationToken)
     {
         //Locks first, then reads: under Read Committed the entities loaded after the locks are current until the transaction ends.
@@ -57,11 +76,21 @@ internal sealed class PlanOpener(AppDbContext thisDb)
         List<OpenedPlan> opened = await LoadAsync([plan], extraBlockIds, cancellationToken);
         return opened[0];
     }
+
+    /// <summary>Opens the published plans of the nights.</summary>
+    /// <param name="nightIds">Identifiers of the nights.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The opened plans; a night without a published plan is left out.</returns>
     public async Task<IReadOnlyList<OpenedPlan>> OpenPublishedAsync(IReadOnlyCollection<int> nightIds, CancellationToken cancellationToken)
     {
         List<NightPlan> plans = await LockPublishedAsync(nightIds, cancellationToken);
         return await LoadAsync(plans, [], cancellationToken);
     }
+
+    /// <summary>Opens the published plans of the nights for filling with any waiting blocks.</summary>
+    /// <param name="nightIds">Identifiers of the nights.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The opened plans; a night without a published plan is left out.</returns>
     public async Task<IReadOnlyList<OpenedPlan>> OpenForReplanningAsync(IReadOnlyCollection<int> nightIds, CancellationToken cancellationToken)
     {
         List<NightPlan> plans = await LockPublishedAsync(nightIds, cancellationToken);

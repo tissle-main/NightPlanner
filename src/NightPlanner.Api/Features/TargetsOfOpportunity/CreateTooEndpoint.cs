@@ -15,14 +15,30 @@ using NightPlanner.Api.Persistence;
 
 namespace NightPlanner.Api.Features.TargetsOfOpportunity;
 
+/// <summary>Endpoint that inserts a target of opportunity into a published plan.</summary>
 internal static class CreateTooEndpoint
 {
+    /// <summary>Returns a description of the request that differs for another body or site.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <returns>A description of the request that differs for another body or site.</returns>
     private static string Describe(int siteId, CreateTooRequest request)
     {
         //The key belongs to the whole request: with another body it must not return the stored response.
         byte[] hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request, JsonSerializerOptions.Web));
         return FormattableString.Invariant($"create target of opportunity at site {siteId}: {Convert.ToHexStringLower(hash)}");
     }
+
+    /// <summary>Validates the request and places the target; a repeated request with the same idempotency key gets the stored response.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <param name="idempotencyKey">Key by which a repeated request is recognized; null when it is not given.</param>
+    /// <param name="user">Authenticated user of the request.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="validator">Validator of the request.</param>
+    /// <param name="handler">Handler that does the work.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 201 with the placed target, or an error response.</returns>
     private static async Task<Results<Created<TooResponse>, ProblemHttpResult>> CreateAsync(
         int siteId,
         CreateTooRequest request,
@@ -61,6 +77,9 @@ internal static class CreateTooEndpoint
         return TypedResults.Created(FormattableString.Invariant($"/api/observation-blocks/{outcome.Created.ObId}"), outcome.Created);
     }
 
+    /// <summary>Maps the endpoint.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapCreateToo(this IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder endpoint = app.MapPost("/api/sites/{siteId:int}/too", CreateAsync);

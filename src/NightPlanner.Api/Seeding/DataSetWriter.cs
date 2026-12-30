@@ -8,10 +8,15 @@ using NpgsqlTypes;
 
 namespace NightPlanner.Api.Seeding;
 
+/// <summary>Saves generated data to the database.</summary>
+/// <param name="thisDb">Database of the application.</param>
 internal sealed class DataSetWriter(AppDbContext thisDb)
 {
     #region Static
+    /// <summary>Deletes all the data.</summary>
     private const string TruncateSql = "TRUNCATE sites, targets, programs, idempotency_records, background_jobs RESTART IDENTITY CASCADE";
+
+    /// <summary>Moves the identifier sequences past the inserted rows.</summary>
     private const string SynchronizeSequencesSql = """
         SELECT setval(pg_get_serial_sequence('sites', 'id'), (SELECT max(id) FROM sites));
         SELECT setval(pg_get_serial_sequence('telescopes', 'id'), (SELECT max(id) FROM telescopes));
@@ -22,16 +27,28 @@ internal sealed class DataSetWriter(AppDbContext thisDb)
         SELECT setval(pg_get_serial_sequence('cadence_series', 'id'), (SELECT max(id) FROM cadence_series));
         SELECT setval(pg_get_serial_sequence('observation_blocks', 'id'), (SELECT max(id) FROM observation_blocks));
         """;
+
+    /// <summary>Command for the bulk insert of visibility windows.</summary>
     private const string CopyVisibilityWindowsSql = "COPY visibility_windows (target_id, night_id, start, \"end\") FROM STDIN (FORMAT BINARY)";
+
+    /// <summary>Time allowed for the bulk insert.</summary>
     private static readonly TimeSpan CopyTimeout = TimeSpan.FromMinutes(10);
     #endregion
 
     #region Instance
+    /// <summary>Tells whether the database already has data.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns><c>true</c> if the database already has data; otherwise, <c>false</c>.</returns>
     private async Task<bool> HasDataAsync(CancellationToken cancellationToken)
     {
         bool hasCatalog = await thisDb.Sites.AnyAsync(cancellationToken) || await thisDb.Targets.AnyAsync(cancellationToken);
         return hasCatalog || await thisDb.Programs.AnyAsync(cancellationToken);
     }
+
+    /// <summary>Saves the visibility windows in bulk.</summary>
+    /// <param name="windows">Visibility windows to save.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     private async Task CopyVisibilityWindowsAsync(IReadOnlyList<VisibilityWindow> windows, CancellationToken cancellationToken)
     {
         NpgsqlConnection connection = (NpgsqlConnection)thisDb.Database.GetDbConnection();
@@ -49,6 +66,12 @@ internal sealed class DataSetWriter(AppDbContext thisDb)
         }
         await importer.CompleteAsync(cancellationToken);
     }
+
+    /// <summary>Saves the data in one transaction; returns false when the database is not empty and must not be reset.</summary>
+    /// <param name="data">Data to save.</param>
+    /// <param name="reset">Whether to delete the existing data first.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns><c>true</c> if the data was saved; <c>false</c> if the database is not empty and must not be reset.</returns>
     public async Task<bool> WriteAsync(DataSet data, bool reset, CancellationToken cancellationToken)
     {
         await using IDbContextTransaction transaction = await thisDb.Database.BeginTransactionAsync(cancellationToken);

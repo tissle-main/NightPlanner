@@ -12,8 +12,12 @@ using NightPlanner.Api.Persistence;
 
 namespace NightPlanner.Api.Features.Plans;
 
+/// <summary>Registration of the plan feature.</summary>
 internal static class PlansFeature
 {
+    /// <summary>Registers the services of the feature.</summary>
+    /// <param name="services">Collection to which the services are added.</param>
+    /// <returns>The same collection, so that calls can be chained.</returns>
     public static IServiceCollection AddPlans(this IServiceCollection services)
     {
         services.AddScoped<PublishedBlocks>();
@@ -33,6 +37,10 @@ internal static class PlansFeature
         services.AddSingleton<IValidator<ChangeAssignmentsRequest>, ChangeAssignmentsValidator>();
         return services;
     }
+
+    /// <summary>Maps the endpoints of the feature.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapPlansEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapBuildDraft();

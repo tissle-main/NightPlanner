@@ -3,8 +3,10 @@ using NightPlanner.Api.Infrastructure.Errors;
 
 namespace NightPlanner.Api.Features.Series.Submit;
 
+/// <summary>Validates that a series has all the required fields.</summary>
 internal sealed class SubmitSeriesValidator : AbstractValidator<SubmitSeriesRequest>
 {
+    /// <summary>Defines the validation rules.</summary>
     public SubmitSeriesValidator()
     {
         RuleFor(r => r.TargetId).NotNull().WithErrorCode(RequestErrors.FieldRequiredCode);

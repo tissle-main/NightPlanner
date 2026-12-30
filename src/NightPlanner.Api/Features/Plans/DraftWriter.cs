@@ -8,13 +8,21 @@ using NpgsqlTypes;
 
 namespace NightPlanner.Api.Features.Plans;
 
+/// <summary>Saves drafts.</summary>
+/// <param name="thisDb">Database of the application.</param>
 internal sealed class DraftWriter(AppDbContext thisDb)
 {
     #region Static
+    /// <summary>Command for the bulk insert of unplanned blocks.</summary>
     private const string CopyUnscheduledSql = "COPY unscheduled_plan_blocks (plan_id, observation_block_id, reason) FROM STDIN (FORMAT BINARY)";
     #endregion
 
     #region Instance
+    /// <summary>Saves the unplanned blocks in bulk.</summary>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="unscheduled">Blocks that did not get into the plan.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     private async Task CopyUnscheduledAsync(Guid planId, IReadOnlyList<UnscheduledBlock> unscheduled, CancellationToken cancellationToken)
     {
         NpgsqlConnection connection = (NpgsqlConnection)thisDb.Database.GetDbConnection();
@@ -28,6 +36,14 @@ internal sealed class DraftWriter(AppDbContext thisDb)
         }
         await importer.CompleteAsync(cancellationToken);
     }
+
+    /// <summary>Saves the draft within the current transaction and returns its identifier.</summary>
+    /// <param name="nightId">Identifier of the night.</param>
+    /// <param name="strategy">Name of the planning strategy.</param>
+    /// <param name="draft">Draft to save.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Identifier of the saved plan.</returns>
     public async Task<Guid> WriteAsync(
         int nightId,
         string strategy,

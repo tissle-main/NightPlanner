@@ -2,6 +2,10 @@ using NightPlanner.Api.Infrastructure.Health;
 
 namespace NightPlanner.Api.Infrastructure.Observability;
 
+/// <summary>Logs every request and returns its correlation ID to the client.</summary>
+/// <param name="thisNext">Rest of the request pipeline.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class RequestLoggingMiddleware(
     RequestDelegate thisNext,
     TimeProvider thisTimeProvider,
@@ -9,6 +13,14 @@ internal sealed partial class RequestLoggingMiddleware(
 )
 {
     #region Static
+    /// <summary>Logs a completed request.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="level">Level of the log entry.</param>
+    /// <param name="method">HTTP method of the request.</param>
+    /// <param name="path">Path of the request.</param>
+    /// <param name="statusCode">HTTP status of the response.</param>
+    /// <param name="elapsedMs">Time taken, in milliseconds.</param>
+    /// <param name="userId">Identifier of the user; null for an anonymous request.</param>
     [LoggerMessage(Message = "{Method} {Path} responded {StatusCode} in {ElapsedMs:F1} ms for user {UserId}")]
     private static partial void LogCompleted(
         ILogger logger,
@@ -22,6 +34,9 @@ internal sealed partial class RequestLoggingMiddleware(
     #endregion
 
     #region Instance
+    /// <summary>Runs the rest of the pipeline and logs the result.</summary>
+    /// <param name="httpContext">Context of the HTTP request.</param>
+    /// <returns>Task that completes when the response is ready.</returns>
     public async Task InvokeAsync(HttpContext httpContext)
     {
         long started = thisTimeProvider.GetTimestamp();

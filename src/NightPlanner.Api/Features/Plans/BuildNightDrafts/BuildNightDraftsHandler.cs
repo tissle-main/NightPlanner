@@ -10,6 +10,13 @@ using NightPlanner.Planning.Consortium;
 
 namespace NightPlanner.Api.Features.Plans.BuildNightDrafts;
 
+/// <summary>Builds and saves consistent drafts for all the sites that can still be planned.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisLoader">Loader of the planning data.</param>
+/// <param name="thisWriter">Saves the drafts.</param>
+/// <param name="thisMetrics">Metrics of the planning.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class BuildNightDraftsHandler(
     AppDbContext thisDb,
     PlanningSnapshotLoader thisLoader,
@@ -20,6 +27,16 @@ internal sealed partial class BuildNightDraftsHandler(
 )
 {
     #region Static
+    /// <summary>Logs the size, value and timing of the drafts.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="nightDate">Date of the night.</param>
+    /// <param name="strategy">Name of the planning strategy.</param>
+    /// <param name="orderOptimized">Whether the order of observations was optimized.</param>
+    /// <param name="drafts">Number of drafts.</param>
+    /// <param name="assigned">Number of planned blocks.</param>
+    /// <param name="planValue">Value of the plan.</param>
+    /// <param name="elapsedMs">Time taken, in milliseconds.</param>
+    /// <param name="skipped">Number of skipped sites.</param>
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Built {Drafts} drafts for the night of {NightDate} with {Strategy}, order optimized: {OrderOptimized}: "
@@ -37,6 +54,11 @@ internal sealed partial class BuildNightDraftsHandler(
         int skipped
     );
 
+    /// <summary>Returns the code of the reason why the night cannot be planned, or null.</summary>
+    /// <param name="night">Night to check; null when the site has none on this date.</param>
+    /// <param name="published">Identifiers of the nights that have a published plan.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <returns>The code of the reason why the night cannot be planned, or null.</returns>
     private static string? FindObstacle(Night? night, HashSet<int> published, DateTimeOffset now)
     {
         if(night is null)
@@ -52,6 +74,11 @@ internal sealed partial class BuildNightDraftsHandler(
     #endregion
 
     #region Instance
+    /// <summary>Separates the nights that can be planned from the skipped sites.</summary>
+    /// <param name="date">Date of the night.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The nights to plan and the sites without a draft.</returns>
     private async Task<(List<Night> Open, List<SkippedSiteResponse> Skipped)> FindNightsAsync(
         DateOnly date,
         DateTimeOffset now,
@@ -79,6 +106,13 @@ internal sealed partial class BuildNightDraftsHandler(
         }
         return (open, skipped);
     }
+
+    /// <summary>Builds the drafts together and saves all of them or none.</summary>
+    /// <param name="date">Date of the night.</param>
+    /// <param name="strategy">Name of the planning strategy.</param>
+    /// <param name="optimizeOrder">Whether to reduce the overhead by changing the order of observations.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The saved drafts and the skipped sites.</returns>
     public async Task<NightDraftsOutcome> HandleAsync(DateOnly date, string strategy, bool optimizeOrder, CancellationToken cancellationToken)
     {
         DateTimeOffset now = thisTimeProvider.GetUtcNow();

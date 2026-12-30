@@ -5,9 +5,11 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps telescopes to the database.</summary>
 internal sealed class TelescopeConfiguration : IEntityTypeConfiguration<Telescope>
 {
     #region IEntityTypeConfiguration<Telescope>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Telescope> builder)
     {
         builder.ToTable(table =>

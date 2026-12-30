@@ -5,9 +5,11 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps nights and installed instruments to the database.</summary>
 internal sealed class NightConfiguration : IEntityTypeConfiguration<Night>
 {
     #region IEntityTypeConfiguration<Night>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Night> builder)
     {
         builder.ToTable(table =>
@@ -23,7 +25,7 @@ internal sealed class NightConfiguration : IEntityTypeConfiguration<Night>
             installation.ToTable("instrument_installations");
             installation.WithOwner().HasForeignKey("NightId");
 
-            //The key makes an instrument installable on at most one telescope per night (rule I11).
+            //The key makes an instrument installable on at most one telescope per night.
             installation.HasKey("NightId", nameof(InstrumentInstallation.InstrumentId));
             installation.HasOne<Telescope>().WithMany().HasForeignKey(i => i.TelescopeId).OnDelete(DeleteBehavior.Restrict);
             installation.HasOne<Instrument>().WithMany().HasForeignKey(i => i.InstrumentId).OnDelete(DeleteBehavior.Restrict);

@@ -2,6 +2,11 @@ using Microsoft.Extensions.Options;
 
 namespace NightPlanner.Api.Jobs;
 
+/// <summary>Runs background jobs while the service is working.</summary>
+/// <param name="thisRunner">Runs the jobs.</param>
+/// <param name="thisSignal">Wakes up the workers.</param>
+/// <param name="thisOptions">Settings of background jobs.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class JobWorker(
     JobRunner thisRunner,
     JobSignal thisSignal,
@@ -10,11 +15,17 @@ internal sealed partial class JobWorker(
 ) : BackgroundService
 {
     #region Static
+    /// <summary>Logs that the queue cannot be read.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="exception">Error that occurred.</param>
     [LoggerMessage(Level = LogLevel.Error, Message = "The job queue is unavailable; the next attempt follows after the poll interval")]
     private static partial void LogUnavailable(ILogger logger, Exception exception);
     #endregion
 
     #region Instance
+    /// <summary>Runs one job and tells whether there was one; a failure of the queue is only logged.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns><c>true</c> if a job was run; <c>false</c> if there was none or the queue is not available.</returns>
     private async Task<bool> TryRunNextAsync(CancellationToken cancellationToken)
     {
         try
@@ -30,6 +41,10 @@ internal sealed partial class JobWorker(
             return false;
         }
     }
+
+    /// <summary>Runs jobs one after another until the service stops.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     private async Task WorkAsync(CancellationToken cancellationToken)
     {
         while(!cancellationToken.IsCancellationRequested)
@@ -44,6 +59,7 @@ internal sealed partial class JobWorker(
     #endregion
 
     #region Base
+    /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try

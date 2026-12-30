@@ -4,9 +4,11 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps maintenance windows to the database.</summary>
 internal sealed class MaintenanceWindowConfiguration : IEntityTypeConfiguration<MaintenanceWindow>
 {
     #region IEntityTypeConfiguration<MaintenanceWindow>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<MaintenanceWindow> builder)
     {
         builder.ToTable(table =>

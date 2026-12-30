@@ -12,6 +12,14 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Api.Features.Plans.Publish;
 
+/// <summary>Publishes a draft and schedules its blocks.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisOpener">Opens the plans for a change.</param>
+/// <param name="thisLoader">Loader of the planning data.</param>
+/// <param name="thisReader">Reader of the data.</param>
+/// <param name="thisIdempotency">Remembers the responses of requests.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class PublishPlanHandler(
     AppDbContext thisDb,
     PlanOpener thisOpener,
@@ -23,14 +31,28 @@ internal sealed partial class PublishPlanHandler(
 )
 {
     #region Static
+    /// <summary>Logs a published plan.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="nightId">Identifier of the night.</param>
+    /// <param name="assigned">Number of planned blocks.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Published plan {PlanId} for night {NightId}: {Assigned} observation blocks scheduled")]
     private static partial void LogPublished(ILogger logger, Guid planId, int nightId, int assigned);
 
+    /// <summary>Logs a draft rejected by the rules.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="violations">Number of broken rules.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Plan {PlanId} was not published: {Violations} rule violations")]
     private static partial void LogRejected(ILogger logger, Guid planId, int violations);
     #endregion
 
     #region Instance
+    /// <summary>Throws when the night already has another published plan.</summary>
+    /// <param name="opened">Plan to change, with everything the change needs.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Task that completes when the work is done.</returns>
+    /// <exception cref="DomainException">The night already has a published plan.</exception>
     private async Task RequireNoPublishedPlanAsync(OpenedPlan opened, CancellationToken cancellationToken)
     {
         bool published = await thisDb.NightPlans.AnyAsync(
@@ -42,6 +64,13 @@ internal sealed partial class PublishPlanHandler(
             throw new DomainException(PlanCodes.NightAlreadyPublished, "The night already has a published plan.", DomainErrorKind.Conflict);
         }
     }
+
+    /// <summary>Checks the draft against the current data and publishes it.</summary>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="userId">Identifier of the user who makes the change.</param>
+    /// <param name="idempotent">Request with its idempotency key; null when it has none.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The published plan, or the reasons why it cannot be published.</returns>
     public async Task<PlanChangeOutcome> HandleAsync(
         Guid planId,
         string userId,

@@ -4,8 +4,10 @@ using NightPlanner.Domain.Common;
 
 namespace NightPlanner.Api.Features.Availability;
 
+/// <summary>Validates the parameters of the search for free time.</summary>
 internal sealed class AvailabilityQueryValidator : AbstractValidator<AvailabilityQuery>
 {
+    /// <summary>Defines the validation rules.</summary>
     public AvailabilityQueryValidator()
     {
         RuleFor(q => q.MinDuration).NotNull().WithErrorCode(RequestErrors.FieldRequiredCode);

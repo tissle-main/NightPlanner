@@ -8,9 +8,11 @@ using NightPlanner.Domain.Targets;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps observation blocks and their dependencies to the database.</summary>
 internal sealed class ObservationBlockConfiguration : IEntityTypeConfiguration<ObservationBlock>
 {
     #region IEntityTypeConfiguration<ObservationBlock>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<ObservationBlock> builder)
     {
         builder.ToTable(table =>

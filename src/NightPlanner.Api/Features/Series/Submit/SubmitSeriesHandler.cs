@@ -8,6 +8,11 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Features.Series.Submit;
 
+/// <summary>Creates a series with all its instances.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisCalendar">Finds the current dates of nights.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class SubmitSeriesHandler(
     AppDbContext thisDb,
     NightCalendar thisCalendar,
@@ -16,11 +21,22 @@ internal sealed partial class SubmitSeriesHandler(
 )
 {
     #region Static
+    /// <summary>Logs a submitted series.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="seriesId">Identifier of the series.</param>
+    /// <param name="instances">Number of instances.</param>
+    /// <param name="programId">Identifier of the program.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Submitted series {SeriesId} of {Instances} instances to program {ProgramId}")]
     private static partial void LogSubmitted(ILogger logger, int seriesId, int instances, int programId);
     #endregion
 
     #region Instance
+    /// <summary>Checks the series against the current data and saves it.</summary>
+    /// <param name="programId">Identifier of the program.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <param name="userId">Identifier of the user who makes the change.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The saved series with its instances.</returns>
     public async Task<SeriesResponse> HandleAsync(int programId, SubmitSeriesRequest request, string userId, CancellationToken cancellationToken)
     {
         DateTimeOffset now = thisTimeProvider.GetUtcNow();

@@ -14,6 +14,13 @@ using NightPlanner.Planning.TargetsOfOpportunity;
 
 namespace NightPlanner.Api.Features.TargetsOfOpportunity;
 
+/// <summary>Places a target of opportunity and saves the changes of the plan.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisOpener">Opens the plans for a change.</param>
+/// <param name="thisLoader">Loader of the planning data.</param>
+/// <param name="thisIdempotency">Remembers the responses of requests.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class CreateTooHandler(
     AppDbContext thisDb,
     PlanOpener thisOpener,
@@ -24,6 +31,14 @@ internal sealed partial class CreateTooHandler(
 )
 {
     #region Static
+    /// <summary>Logs a placed target with what it displaced.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="observationBlockId">Identifier of the observation block.</param>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="telescopeId">Identifier of the telescope.</param>
+    /// <param name="displaced">Number of displaced blocks.</param>
+    /// <param name="replaced">Number of displaced blocks that got a new place.</param>
+    /// <param name="elapsedMs">Time taken, in milliseconds.</param>
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Placed target of opportunity {ObservationBlockId} in plan {PlanId} on telescope {TelescopeId}: "
@@ -39,9 +54,16 @@ internal sealed partial class CreateTooHandler(
         double elapsedMs
     );
 
+    /// <summary>Logs a target without a place.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="nights">Number of nights.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "No place for a target of opportunity at site {SiteId}, nights considered: {Nights}")]
     private static partial void LogRejected(ILogger logger, int siteId, int nights);
 
+    /// <summary>Returns the displaced blocks to the queue and schedules again those that got a new place.</summary>
+    /// <param name="displaced">Displaced assignments with their new places.</param>
+    /// <param name="opened">Plan to change, with everything the change needs.</param>
     private static void Displace(IReadOnlyList<DisplacedAssignment> displaced, OpenedPlan opened)
     {
         //All of them first: the quota released by one block may be needed to schedule another one again.
@@ -65,6 +87,12 @@ internal sealed partial class CreateTooHandler(
     #endregion
 
     #region Instance
+    /// <summary>Returns the nights of the site that overlap the window of the block and have not ended.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="block">Target of opportunity to place.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The nights of the site that overlap the window of the block and have not ended.</returns>
     private async Task<List<Night>> FindNightsAsync(int siteId, ObservationBlock block, DateTimeOffset now, CancellationToken cancellationToken)
     {
         DateTimeOffset deadline = block.LatestStart!.Value.AddMinutes(block.DurationMinutes);
@@ -73,6 +101,13 @@ internal sealed partial class CreateTooHandler(
         );
         return await nights.OrderBy(n => n.Start).ToListAsync(cancellationToken);
     }
+
+    /// <summary>Loads the planning data of the opened plans together with the new target.</summary>
+    /// <param name="plans">Opened plans of the considered nights.</param>
+    /// <param name="targetId">Identifier of the target.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The planning data of each night with its published plan.</returns>
     private async Task<List<PublishedNight>> LoadNightsAsync(
         IReadOnlyList<OpenedPlan> plans,
         int targetId,
@@ -103,6 +138,13 @@ internal sealed partial class CreateTooHandler(
         }
         return nights;
     }
+
+    /// <summary>Returns the rejections of telescopes on nights without a published plan.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="nights">Nights considered for the target.</param>
+    /// <param name="plans">Opened plans of the considered nights.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The rejections of telescopes on nights without a published plan.</returns>
     private async Task<List<TelescopeRejection>> RejectWithoutPlanAsync(
         int siteId,
         List<Night> nights,
@@ -126,6 +168,14 @@ internal sealed partial class CreateTooHandler(
         );
         return rejections.ToList();
     }
+
+    /// <summary>Creates the block, finds a place for it and saves everything, or returns the reasons why there is no place.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <param name="userId">Identifier of the user who makes the change.</param>
+    /// <param name="idempotent">Request with its idempotency key; null when it has none.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The placed target, or the rejected telescopes with the reasons.</returns>
     public async Task<TooOutcome> HandleAsync(
         int siteId,
         CreateTooRequest request,

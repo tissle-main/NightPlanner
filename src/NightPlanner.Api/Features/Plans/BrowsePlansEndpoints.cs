@@ -7,8 +7,14 @@ using NightPlanner.Api.Persistence;
 
 namespace NightPlanner.Api.Features.Plans;
 
+/// <summary>Endpoints with which planners read any plan, drafts included.</summary>
 internal static class BrowsePlansEndpoints
 {
+    /// <summary>Returns one plan.</summary>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="reader">Reader of the data.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 200 with the plan, or an error response.</returns>
     private static async Task<Results<Ok<PlanResponse>, ProblemHttpResult>> GetPlanAsync(
         Guid planId,
         PlanReader reader,
@@ -22,6 +28,16 @@ internal static class BrowsePlansEndpoints
         }
         return TypedResults.Ok(plan);
     }
+
+    /// <summary>Returns a page of the blocks that did not get into the plan.</summary>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="reader">Reader of the data.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <param name="reason">Code of the reason to filter by; null for all of them.</param>
+    /// <param name="page">Page number, starting from one.</param>
+    /// <param name="pageSize">Number of items on a page.</param>
+    /// <returns>Response 200 with the page, or an error response.</returns>
     private static async Task<Results<Ok<PageResponse<UnscheduledBlockResponse>>, ProblemHttpResult>> GetUnscheduledAsync(
         Guid planId,
         AppDbContext db,
@@ -43,6 +59,9 @@ internal static class BrowsePlansEndpoints
         return TypedResults.Ok(await reader.ReadUnscheduledPageAsync(planId, reason, page, pageSize, cancellationToken));
     }
 
+    /// <summary>Maps the endpoints of this class.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapBrowsePlans(this IEndpointRouteBuilder app)
     {
         RouteGroupBuilder group = app.MapGroup("/api/plans/{planId:guid}").WithTags("Plans");

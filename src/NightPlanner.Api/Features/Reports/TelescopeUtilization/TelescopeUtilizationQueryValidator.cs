@@ -5,9 +5,13 @@ using NightPlanner.Planning.Reports;
 
 namespace NightPlanner.Api.Features.Reports.TelescopeUtilization;
 
+/// <summary>Validates the parameters of the utilization report.</summary>
 internal sealed class TelescopeUtilizationQueryValidator : AbstractValidator<TelescopeUtilizationQuery>
 {
     #region Static
+    /// <summary>Tells whether the period has an allowed length; a missing bound has an error of its own.</summary>
+    /// <param name="query">Parameters of the request.</param>
+    /// <returns><c>true</c> if the period has an allowed length; otherwise, <c>false</c>.</returns>
     private static bool IsPeriodValid(TelescopeUtilizationQuery query)
     {
         return query.From is not DateOnly from
@@ -16,6 +20,7 @@ internal sealed class TelescopeUtilizationQueryValidator : AbstractValidator<Tel
     }
     #endregion
 
+    /// <summary>Defines the validation rules.</summary>
     public TelescopeUtilizationQueryValidator()
     {
         RuleFor(q => q.From).NotNull().WithErrorCode(RequestErrors.FieldRequiredCode);

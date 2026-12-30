@@ -11,6 +11,13 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Api.Features.Plans.ChangeAssignments;
 
+/// <summary>Applies manual changes to a published plan, all or none.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisOpener">Opens the plans for a change.</param>
+/// <param name="thisLoader">Loader of the planning data.</param>
+/// <param name="thisReader">Reader of the data.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class ChangeAssignmentsHandler(
     AppDbContext thisDb,
     PlanOpener thisOpener,
@@ -21,12 +28,26 @@ internal sealed partial class ChangeAssignmentsHandler(
 )
 {
     #region Static
+    /// <summary>Logs an applied change.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="added">Number of added items.</param>
+    /// <param name="moved">Number of moved blocks.</param>
+    /// <param name="removed">Number of removed assignments.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Changed plan {PlanId}: {Added} added, {Moved} moved, {Removed} removed")]
     private static partial void LogChanged(ILogger logger, Guid planId, int added, int moved, int removed);
 
+    /// <summary>Logs a change rejected by the rules.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="violations">Number of broken rules.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Plan {PlanId} was not changed: {Violations} rule violations")]
     private static partial void LogRejected(ILogger logger, Guid planId, int violations);
 
+    /// <summary>Returns an error for every added block that does not exist.</summary>
+    /// <param name="added">Assignments to add.</param>
+    /// <param name="opened">Plan with the blocks that were found.</param>
+    /// <returns>An error for every added block that does not exist.</returns>
     private static List<RequestError> MissingBlocks(IReadOnlyList<AddedAssignment> added, OpenedPlan opened)
     {
         List<RequestError> missing = [];
@@ -43,12 +64,20 @@ internal sealed partial class ChangeAssignmentsHandler(
         }
         return missing;
     }
+
+    /// <summary>Removes a block from the plan and returns it to the queue.</summary>
+    /// <param name="blockId">Identifier of the observation block.</param>
+    /// <param name="opened">Plan to change, with everything the change needs.</param>
     private static void Remove(int blockId, OpenedPlan opened)
     {
         opened.Plan.Unassign(blockId);
         ObservationBlock block = opened.Blocks[blockId];
         block.ReturnToPending(opened.ProgramOf(block), ReturnReason.Removed);
     }
+
+    /// <summary>Moves a block; values that are not given stay as they are.</summary>
+    /// <param name="moved">New place of the block.</param>
+    /// <param name="opened">Plan to change, with everything the change needs.</param>
     private static void Move(MovedAssignment moved, OpenedPlan opened)
     {
         Assignment current = opened.Plan.AssignmentOf(moved.ObId!.Value);
@@ -63,6 +92,10 @@ internal sealed partial class ChangeAssignmentsHandler(
             end: start.AddMinutes(block.DurationMinutes)
         );
     }
+
+    /// <summary>Adds a block to the plan.</summary>
+    /// <param name="added">Assignment to add.</param>
+    /// <param name="opened">Plan to change, with everything the change needs.</param>
     private static void Add(AddedAssignment added, OpenedPlan opened)
     {
         ObservationBlock block = opened.Blocks[added.ObId!.Value];
@@ -78,6 +111,12 @@ internal sealed partial class ChangeAssignmentsHandler(
     #endregion
 
     #region Instance
+    /// <summary>Applies the changes if the resulting plan follows the rules.</summary>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <param name="userId">Identifier of the user who makes the change.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The changed plan, or the reasons why the change is not possible.</returns>
     public async Task<PlanChangeOutcome> HandleAsync(
         Guid planId,
         ChangeAssignmentsRequest request,

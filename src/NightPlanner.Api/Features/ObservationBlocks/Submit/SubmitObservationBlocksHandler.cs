@@ -8,6 +8,10 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.Submit;
 
+/// <summary>Saves a batch of blocks with their dependencies, all or none.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class SubmitObservationBlocksHandler(
     AppDbContext thisDb,
     TimeProvider thisTimeProvider,
@@ -15,12 +19,26 @@ internal sealed partial class SubmitObservationBlocksHandler(
 )
 {
     #region Static
+    /// <summary>Logs the number of submitted blocks.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="count">Number of submitted blocks.</param>
+    /// <param name="programId">Identifier of the program.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Submitted {Count} observation blocks to program {ProgramId}")]
     private static partial void LogSubmitted(ILogger logger, int count, int programId);
+
+    /// <summary>Returns the path of a block in the request, for error messages.</summary>
+    /// <param name="index">Zero-based position of the block in the request.</param>
+    /// <returns>The path of a block in the request, for error messages.</returns>
     private static string Path(int index)
     {
         return FormattableString.Invariant($"observationBlocks[{index}]");
     }
+
+    /// <summary>Sets the dependencies of the new blocks and collects the errors.</summary>
+    /// <param name="items">Blocks of the batch.</param>
+    /// <param name="blocks">New blocks in the order of the request; null for an invalid one.</param>
+    /// <param name="existing">Existing predecessors by identifier.</param>
+    /// <param name="errors">Errors by the position of the block; new ones are added here.</param>
     private static void Link(
         IReadOnlyList<NewObservationBlock> items,
         ObservationBlock?[] blocks,
@@ -78,6 +96,12 @@ internal sealed partial class SubmitObservationBlocksHandler(
     #endregion
 
     #region Instance
+    /// <summary>Creates the blocks; an invalid one is left null and its error is collected.</summary>
+    /// <param name="programId">Identifier of the program.</param>
+    /// <param name="items">Blocks of the batch.</param>
+    /// <param name="errors">Errors by the position of the block; new ones are added here.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The new blocks in the order of the request, with null in place of the invalid ones.</returns>
     private async Task<ObservationBlock?[]> BuildAsync(
         int programId,
         IReadOnlyList<NewObservationBlock> items,
@@ -130,6 +154,11 @@ internal sealed partial class SubmitObservationBlocksHandler(
         }
         return blocks;
     }
+
+    /// <summary>Loads the existing blocks that the new ones depend on.</summary>
+    /// <param name="items">Blocks of the batch.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The existing blocks that the new ones depend on.</returns>
     private async Task<Dictionary<int, ObservationBlock>> LoadExistingPredecessorsAsync(
         IReadOnlyList<NewObservationBlock> items,
         CancellationToken cancellationToken
@@ -141,6 +170,13 @@ internal sealed partial class SubmitObservationBlocksHandler(
         IQueryable<ObservationBlock> named = thisDb.ObservationBlocks.Where(o => existingIds.Contains(o.Id));
         return await named.ToDictionaryAsync(o => o.Id, cancellationToken);
     }
+
+    /// <summary>Saves the batch or returns all its errors.</summary>
+    /// <param name="programId">Identifier of the program.</param>
+    /// <param name="items">Blocks of the batch.</param>
+    /// <param name="userId">Identifier of the user who makes the change.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The saved blocks, or the errors.</returns>
     public async Task<SubmissionOutcome> HandleAsync(
         int programId,
         IReadOnlyList<NewObservationBlock> items,

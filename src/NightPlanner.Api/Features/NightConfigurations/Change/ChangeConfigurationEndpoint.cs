@@ -6,8 +6,17 @@ using NightPlanner.Api.Infrastructure.Security;
 
 namespace NightPlanner.Api.Features.NightConfigurations.Change;
 
+/// <summary>Endpoint that sets the installed instruments of a night.</summary>
 internal static class ChangeConfigurationEndpoint
 {
+    /// <summary>Validates the request and changes the configuration.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="date">Date of the night.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <param name="validator">Validator of the request.</param>
+    /// <param name="handler">Handler that does the work.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 200 with the configuration of the night, or an error response.</returns>
     private static async Task<Results<Ok<NightConfigurationResponse>, ProblemHttpResult>> ChangeAsync(
         int siteId,
         DateOnly date,
@@ -34,6 +43,9 @@ internal static class ChangeConfigurationEndpoint
         return outcome.Violations.Count > 0 ? ProblemResults.PlanConflict(outcome.Violations) : NightConfigurationEndpoint.NightNotFound(date);
     }
 
+    /// <summary>Maps the endpoint.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapChangeConfiguration(this IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder endpoint = app.MapPut(NightConfigurationEndpoint.Path, ChangeAsync);

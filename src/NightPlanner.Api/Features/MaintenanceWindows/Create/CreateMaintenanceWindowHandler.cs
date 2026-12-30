@@ -12,6 +12,12 @@ using NightPlanner.Planning.Rules;
 
 namespace NightPlanner.Api.Features.MaintenanceWindows.Create;
 
+/// <summary>Adds a maintenance window and adapts the published plans to it.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisOpener">Opens the plans for a change.</param>
+/// <param name="thisReplanner">Adapts the published plans.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class CreateMaintenanceWindowHandler(
     AppDbContext thisDb,
     PlanOpener thisOpener,
@@ -21,15 +27,32 @@ internal sealed partial class CreateMaintenanceWindowHandler(
 )
 {
     #region Static
+    /// <summary>Logs a new window.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="windowId">Identifier of the maintenance window.</param>
+    /// <param name="telescopeId">Identifier of the telescope.</param>
+    /// <param name="nights">Number of nights.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Added maintenance window {WindowId} of telescope {TelescopeId}: {Nights} plans checked")]
     private static partial void LogCreated(ILogger logger, int windowId, int telescopeId, int nights);
 
+    /// <summary>Logs a plan changed because of the window.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="windowId">Identifier of the maintenance window.</param>
+    /// <param name="planId">Identifier of the plan.</param>
+    /// <param name="removed">Number of removed assignments.</param>
+    /// <param name="added">Number of added items.</param>
+    /// <param name="unchanged">Number of assignments that stayed in place.</param>
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Maintenance window {WindowId} changed plan {PlanId}: {Removed} removed, {Added} added, {Unchanged} unchanged"
     )]
     private static partial void LogReplanned(ILogger logger, int windowId, Guid planId, int removed, int added, int unchanged);
 
+    /// <summary>Throws when the telescope is making an observation that gets into the window.</summary>
+    /// <param name="window">New maintenance window.</param>
+    /// <param name="plans">Opened plans.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <exception cref="DomainException">The telescope is making an observation that gets into the window.</exception>
     private static void RequireNoRunning(MaintenanceWindow window, IReadOnlyList<OpenedPlan> plans, DateTimeOffset now)
     {
         IEnumerable<(OpenedPlan Opened, Assignment Assignment)> onTelescope = plans.SelectMany(
@@ -52,6 +75,10 @@ internal sealed partial class CreateMaintenanceWindowHandler(
     #endregion
 
     #region Instance
+    /// <summary>Locks the affected nights and loads their published plans.</summary>
+    /// <param name="window">New maintenance window.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The opened published plans of the affected nights.</returns>
     private async Task<IReadOnlyList<OpenedPlan>> OpenPlansAsync(MaintenanceWindow window, CancellationToken cancellationToken)
     {
         //Also the nights without a published plan: one may be being published right now without this window.
@@ -70,6 +97,13 @@ internal sealed partial class CreateMaintenanceWindowHandler(
         IReadOnlyList<OpenedPlan> plans = await thisOpener.OpenForReplanningAsync(nightIds, cancellationToken);
         return plans.OrderBy(p => p.Night.Start).ToList();
     }
+
+    /// <summary>Saves the window together with the changes of the plans.</summary>
+    /// <param name="telescopeId">Identifier of the telescope.</param>
+    /// <param name="request">Body of the request.</param>
+    /// <param name="userId">Identifier of the user who makes the change.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The added window with the changes of the plans.</returns>
     public async Task<CreatedMaintenanceWindowResponse> HandleAsync(
         int telescopeId,
         CreateMaintenanceWindowRequest request,

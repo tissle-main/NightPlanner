@@ -9,6 +9,11 @@ using NightPlanner.Planning.Dependencies;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.Withdraw;
 
+/// <summary>Withdraws a block, cancels its dependents and removes them all from the plans.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisPublished">Changes blocks that are in published plans.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class WithdrawHandler(
     AppDbContext thisDb,
     PublishedBlocks thisPublished,
@@ -17,6 +22,12 @@ internal sealed partial class WithdrawHandler(
 )
 {
     #region Static
+    /// <summary>Logs a withdrawal with its consequences.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="observationBlockId">Identifier of the observation block.</param>
+    /// <param name="programId">Identifier of the program.</param>
+    /// <param name="cancelled">Number of cancelled blocks.</param>
+    /// <param name="minutes">Number of minutes returned to the program.</param>
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Withdrew observation block {ObservationBlockId} of program {ProgramId}: "
@@ -26,6 +37,11 @@ internal sealed partial class WithdrawHandler(
     #endregion
 
     #region Instance
+    /// <summary>Returns the block with all its direct and indirect dependents.</summary>
+    /// <param name="blockId">Identifier of the observation block.</param>
+    /// <param name="programId">Identifier of the program.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The block with all its direct and indirect dependents.</returns>
     private async Task<int[]> FindCascadeAsync(int blockId, int programId, CancellationToken cancellationToken)
     {
         IQueryable<ObservationBlock> blocks = thisDb.ObservationBlocks.AsNoTracking().Where(o => o.ProgramId == programId);
@@ -37,6 +53,14 @@ internal sealed partial class WithdrawHandler(
         ILookup<int, int> dependents = edges.ToLookup(e => e.PredecessorId, e => e.Id);
         return [blockId, ..DependentSearch.Find(blockId, id => dependents[id])];
     }
+
+    /// <summary>Withdraws the blocks that are already locked.</summary>
+    /// <param name="blockId">Identifier of the observation block.</param>
+    /// <param name="programId">Identifier of the program.</param>
+    /// <param name="cascadeIds">Identifiers of the block and all its dependents.</param>
+    /// <param name="userId">Identifier of the user who makes the change.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The withdrawn and cancelled blocks with the released minutes.</returns>
     private async Task<WithdrawalResponse> WithdrawAsync(
         int blockId,
         int programId,
@@ -68,6 +92,13 @@ internal sealed partial class WithdrawHandler(
             return withdrawal.ReleasedMinutes == 0 ? [] : [new ReleasedMinutesResponse(programId, withdrawal.ReleasedMinutes)];
         }
     }
+
+    /// <summary>Locks everything concerned and withdraws the block.</summary>
+    /// <param name="blockId">Identifier of the observation block.</param>
+    /// <param name="programId">Identifier of the program.</param>
+    /// <param name="userId">Identifier of the user who makes the change.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The withdrawn and cancelled blocks with the released minutes.</returns>
     public async Task<WithdrawalResponse> HandleAsync(int blockId, int programId, string userId, CancellationToken cancellationToken)
     {
         WithdrawalResponse response = await thisPublished.ChangeLockedAsync(

@@ -5,9 +5,11 @@ using NightPlanner.Domain.Series;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps series to the database.</summary>
 internal sealed class CadenceSeriesConfiguration : IEntityTypeConfiguration<CadenceSeries>
 {
     #region IEntityTypeConfiguration<CadenceSeries>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<CadenceSeries> builder)
     {
         builder.ToTable("cadence_series", table =>

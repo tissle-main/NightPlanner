@@ -8,8 +8,16 @@ using NightPlanner.Domain.Plans;
 
 namespace NightPlanner.Api.Features.Plans;
 
+/// <summary>Endpoint for reading the published plan of a night.</summary>
 internal static class PublishedPlanEndpoint
 {
+    /// <summary>Returns the published plan of the night.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="date">Date of the night.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="reader">Reader of the data.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Response 200 with the plan, or an error response.</returns>
     private static async Task<Results<Ok<PlanResponse>, ProblemHttpResult>> GetAsync(
         int siteId,
         DateOnly date,
@@ -41,6 +49,9 @@ internal static class PublishedPlanEndpoint
         return TypedResults.Ok(plan);
     }
 
+    /// <summary>Maps the endpoint.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapPublishedPlan(this IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder endpoint = app.MapGet("/api/sites/{siteId:int}/nights/{date}/plan", GetAsync);

@@ -2,8 +2,12 @@ using NightPlanner.Domain.ObservationBlocks;
 
 namespace NightPlanner.Api.Features.ObservationBlocks;
 
+/// <summary>Selection of the response fields of observation blocks.</summary>
 internal static class ObservationBlockProjection
 {
+    /// <summary>Selects the fields of the response in the database query.</summary>
+    /// <param name="blocks">Blocks to select from.</param>
+    /// <returns>Query of the responses.</returns>
     public static IQueryable<ObservationBlockResponse> ToResponses(this IQueryable<ObservationBlock> blocks)
     {
         return blocks.Select(

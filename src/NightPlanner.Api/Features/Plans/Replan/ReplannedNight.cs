@@ -2,8 +2,15 @@ using NightPlanner.Planning.Replanning;
 
 namespace NightPlanner.Api.Features.Plans.Replan;
 
+/// <summary>Result of replanning one night.</summary>
+/// <param name="Opened">Changed plan.</param>
+/// <param name="Removal">Removed assignments.</param>
+/// <param name="Refill">Added assignments.</param>
+/// <param name="Unchanged">Number of assignments that stayed in place.</param>
 internal sealed record ReplannedNight(OpenedPlan Opened, NightRemoval Removal, NightRefill Refill, int Unchanged)
 {
+    /// <summary>Converts the result to a response.</summary>
+    /// <returns>The converted response.</returns>
     public ReplannedNightResponse ToResponse()
     {
         return new ReplannedNightResponse(

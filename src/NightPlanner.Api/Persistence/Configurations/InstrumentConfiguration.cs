@@ -5,9 +5,11 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps instruments and their compatibility to the database.</summary>
 internal sealed class InstrumentConfiguration : IEntityTypeConfiguration<Instrument>
 {
     #region IEntityTypeConfiguration<Instrument>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Instrument> builder)
     {
         builder.HasKey(i => i.Id);

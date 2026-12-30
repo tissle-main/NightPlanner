@@ -4,11 +4,16 @@ using NightPlanner.Api.Infrastructure.Errors;
 
 namespace NightPlanner.Api.Features.ObservationBlocks.Submit;
 
+/// <summary>Validates a batch of blocks.</summary>
 internal sealed class SubmitObservationBlocksValidator : AbstractValidator<SubmitObservationBlocksRequest>
 {
     #region Static
+    /// <summary>Largest number of blocks in a batch.</summary>
     public const int MaxBatchSize = 500;
 
+    /// <summary>Checks that client keys are unique and that dependencies refer to known ones.</summary>
+    /// <param name="items">Blocks of the batch; null when the list is missing.</param>
+    /// <param name="context">Request being validated, to which the errors are added.</param>
     private static void CheckClientKeys(
         IReadOnlyList<NewObservationBlock>? items,
         ValidationContext<SubmitObservationBlocksRequest> context
@@ -71,6 +76,7 @@ internal sealed class SubmitObservationBlocksValidator : AbstractValidator<Submi
     #endregion
 
     #region Instance
+    /// <summary>Defines the validation rules.</summary>
     public SubmitObservationBlocksValidator()
     {
         IRuleBuilderInitial<SubmitObservationBlocksRequest, IReadOnlyList<NewObservationBlock>?> batch = RuleFor(r => r.ObservationBlocks);

@@ -10,6 +10,11 @@ using NightPlanner.Planning.Consortium;
 
 namespace NightPlanner.Api.Features.NightConfigurations.Propose;
 
+/// <summary>Finds the most valuable configuration for the waiting blocks.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisLoader">Loader of the planning data.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class ProposeConfigurationHandler(
     AppDbContext thisDb,
     PlanningSnapshotLoader thisLoader,
@@ -18,6 +23,12 @@ internal sealed partial class ProposeConfigurationHandler(
 )
 {
     #region Static
+    /// <summary>Logs the size, value and timing of a proposal.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="nightDate">Date of the night.</param>
+    /// <param name="installations">Number of installed instruments.</param>
+    /// <param name="value">Total value of the proposal.</param>
+    /// <param name="elapsedMs">Time taken, in milliseconds.</param>
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Proposed {Installations} installations for the night of {NightDate}, value {Value}, {ElapsedMs} ms"
@@ -26,6 +37,11 @@ internal sealed partial class ProposeConfigurationHandler(
     #endregion
 
     #region Instance
+    /// <summary>Returns the proposal, or null when there is no such night.</summary>
+    /// <param name="date">Date of the night.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The proposal, or null when there is no such night.</returns>
+    /// <exception cref="DomainException">The night has already ended at every site.</exception>
     public async Task<ConfigurationProposalResponse?> HandleAsync(DateOnly date, CancellationToken cancellationToken)
     {
         DateTimeOffset now = thisTimeProvider.GetUtcNow();

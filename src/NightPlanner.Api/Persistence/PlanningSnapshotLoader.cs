@@ -13,20 +13,36 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Api.Persistence;
 
+/// <summary>Loads the data for planning from the database.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <remarks>Consistency between the queries is up to the caller, who opens the transaction.</remarks>
 internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
 {
     #region Static
+    /// <summary>Used when published plans do not matter.</summary>
     private static readonly Dictionary<int, IReadOnlyList<DraftAssignment>> NoPlans = [];
 
+    /// <summary>Returns the snapshots of the nights by site.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <returns>The snapshots of the nights by site.</returns>
     private static List<SiteSnapshot> ToSites(IEnumerable<ForecastNight> nights)
     {
         return nights.Select(n => new SiteSnapshot(n.SiteId, n.Snapshot)).ToList();
     }
+
+    /// <summary>Returns all the capabilities of the installed instruments.</summary>
+    /// <param name="telescopes">Telescopes with their installed instruments.</param>
+    /// <returns>All the capabilities of the installed instruments.</returns>
     private static List<string> CapabilitiesOf(IEnumerable<PlanningTelescope> telescopes)
     {
-        //Only drops blocks that no installed instrument can take; whether one instrument covers everything is decided by rule I5.
+        //Only drops blocks that no installed instrument can take; whether one instrument covers everything is decided by the planning rules.
         return telescopes.SelectMany(t => t.InstalledInstruments).SelectMany(i => i.Capabilities).Distinct().ToList();
     }
+
+    /// <summary>Converts a telescope with its instruments.</summary>
+    /// <param name="telescope">Telescope to convert.</param>
+    /// <param name="instruments">Instruments installed on the telescope.</param>
+    /// <returns>The converted object.</returns>
     private static PlanningTelescope ToPlanning(Telescope telescope, IReadOnlyList<PlanningInstrument> instruments)
     {
         return new PlanningTelescope(
@@ -37,6 +53,10 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
             InstalledInstruments: instruments
         );
     }
+
+    /// <summary>Returns the moment after which the needed hourly data starts.</summary>
+    /// <param name="night">Night with its installed instruments.</param>
+    /// <returns>The moment after which the needed hourly data starts.</returns>
     private static DateTimeOffset FirstForecastAfter(Night night)
     {
         //Forecast intervals last an hour, so the one that covers the start of the night begins less than an hour before it.
@@ -45,6 +65,10 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
     #endregion
 
     #region Instance
+    /// <summary>Loads the telescopes with the installed instruments by night.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The telescopes with their installed instruments by night.</returns>
     private async Task<Dictionary<int, List<PlanningTelescope>>> LoadTelescopesAsync(
         IReadOnlyList<Night> nights,
         CancellationToken cancellationToken
@@ -70,11 +94,21 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
             return night.Installations.Where(i => i.TelescopeId == telescopeId).Select(i => instruments[i.InstrumentId]).ToList();
         }
     }
+
+    /// <summary>Loads the telescopes with the installed instruments of one night.</summary>
+    /// <param name="night">Night with its installed instruments.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The telescopes with their installed instruments.</returns>
     private async Task<List<PlanningTelescope>> LoadTelescopesAsync(Night night, CancellationToken cancellationToken)
     {
         Dictionary<int, List<PlanningTelescope>> telescopes = await LoadTelescopesAsync([night], cancellationToken);
         return telescopes[night.Id];
     }
+
+    /// <summary>Loads the dependencies of the blocks by block.</summary>
+    /// <param name="blocks">Query of the blocks to load.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The dependencies by dependent block.</returns>
     private async Task<ILookup<int, PlanningDependency>> LoadDependenciesAsync(
         IQueryable<ObservationBlock> blocks,
         CancellationToken cancellationToken
@@ -93,6 +127,12 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
         var loaded = await withPredecessors.OrderBy(e => e.Id).ThenBy(e => e.PredecessorId).ToListAsync(cancellationToken);
         return loaded.ToLookup(e => e.Id, e => new PlanningDependency(e.PredecessorId, e.LagMinutes, e.CompletedAt));
     }
+
+    /// <summary>Loads the blocks by site, because the date of submission depends on the time zone of the site.</summary>
+    /// <param name="blocks">Query of the blocks to load.</param>
+    /// <param name="sites">Sites whose time zones are used.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The blocks by site.</returns>
     private async Task<Dictionary<int, List<PlanningBlock>>> LoadBlocksAsync(
         IQueryable<ObservationBlock> blocks,
         IReadOnlyList<Site> sites,
@@ -158,6 +198,11 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
             return last is DateOnly to ? new NightRange(from, to) : null;
         }
     }
+
+    /// <summary>Loads the coordinates of the targets.</summary>
+    /// <param name="targetIds">Identifiers of the targets.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The coordinates of the targets.</returns>
     private async Task<List<PlanningTarget>> LoadTargetsAsync(int[] targetIds, CancellationToken cancellationToken)
     {
         IQueryable<PlanningTarget> targets = thisDb.Targets.Where(t => targetIds.Contains(t.Id)).Select(
@@ -165,6 +210,11 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
         );
         return await targets.ToListAsync(cancellationToken);
     }
+
+    /// <summary>Loads the data about the Moon by site.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The data about the Moon by site.</returns>
     private async Task<ILookup<int, MoonHour>> LoadMoonAsync(IReadOnlyList<Night> nights, CancellationToken cancellationToken)
     {
         int[] siteIds = nights.Select(n => n.SiteId).Distinct().ToArray();
@@ -173,6 +223,11 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
         IQueryable<MoonHour> hours = thisDb.MoonHours.AsNoTracking().Where(m => siteIds.Contains(m.SiteId) && m.Start > from && m.Start < to);
         return (await hours.ToListAsync(cancellationToken)).ToLookup(m => m.SiteId);
     }
+
+    /// <summary>Loads the maintenance windows by site.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The maintenance windows by site.</returns>
     private async Task<ILookup<int, MaintenanceWindow>> LoadMaintenanceAsync(IReadOnlyList<Night> nights, CancellationToken cancellationToken)
     {
         int[] siteIds = nights.Select(n => n.SiteId).Distinct().ToArray();
@@ -187,6 +242,15 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
         var loaded = await windows.Where(w => w.Window.Start < to && w.Window.End > from).ToListAsync(cancellationToken);
         return loaded.ToLookup(w => w.SiteId, w => w.Window);
     }
+
+    /// <summary>Loads the snapshot of one night with the given blocks.</summary>
+    /// <param name="site">Site of the night.</param>
+    /// <param name="night">Night with its installed instruments.</param>
+    /// <param name="telescopes">Telescopes with their installed instruments.</param>
+    /// <param name="source">Query of the blocks to load.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The planning data of the night.</returns>
     private async Task<PlanningSnapshot> LoadAsync(
         Site site,
         Night night,
@@ -224,6 +288,14 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
             Blocks: blocks
         );
     }
+
+    /// <summary>Loads the snapshots of several nights at once.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <param name="telescopes">Telescopes with their installed instruments by night.</param>
+    /// <param name="published">Assignments of the published plans by night.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The planning data of each night with its published plan.</returns>
     private async Task<List<ForecastNight>> LoadNightsAsync(
         IReadOnlyList<Night> nights,
         Dictionary<int, List<PlanningTelescope>> telescopes,
@@ -278,6 +350,13 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
             return new ForecastNight(night.SiteId, snapshot, published.GetValueOrDefault(night.Id));
         }
     }
+
+    /// <summary>Loads a night with all the waiting blocks that its instruments could observe.</summary>
+    /// <param name="site">Site of the night.</param>
+    /// <param name="night">Night with its installed instruments.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The planning data of the night.</returns>
     public async Task<PlanningSnapshot> LoadCandidatesAsync(Site site, Night night, DateTimeOffset now, CancellationToken cancellationToken)
     {
         List<PlanningTelescope> telescopes = await LoadTelescopesAsync(night, cancellationToken);
@@ -288,6 +367,14 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
         );
         return await LoadAsync(site, night, telescopes, candidates, now, cancellationToken);
     }
+
+    /// <summary>Loads a night with only the named blocks.</summary>
+    /// <param name="site">Site of the night.</param>
+    /// <param name="night">Night with its installed instruments.</param>
+    /// <param name="blockIds">Identifiers of the observation blocks.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The planning data of the night.</returns>
     public async Task<PlanningSnapshot> LoadBlocksAsync(
         Site site,
         Night night,
@@ -300,6 +387,15 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
         IQueryable<ObservationBlock> named = thisDb.ObservationBlocks.AsNoTracking().Where(o => blockIds.Contains(o.Id));
         return await LoadAsync(site, night, telescopes, named, now, cancellationToken);
     }
+
+    /// <summary>Loads a night with the blocks of its plan and those that can fill its free time.</summary>
+    /// <param name="site">Site of the night.</param>
+    /// <param name="night">Night with its installed instruments.</param>
+    /// <param name="plannedIds">Identifiers of the blocks that are in the plan.</param>
+    /// <param name="removedIds">Identifiers of the blocks that were just removed from the plan.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The planning data of the night.</returns>
     public async Task<PlanningSnapshot> LoadReplanningAsync(
         Site site,
         Night night,
@@ -322,6 +418,13 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
 
         return await LoadAsync(site, night, telescopes, source, now, cancellationToken);
     }
+
+    /// <summary>Loads the nights of a forecast with their published plans.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <param name="published">Assignments of the published plans by night.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The planning data of each night with its published plan.</returns>
     public async Task<List<ForecastNight>> LoadHorizonAsync(
         IReadOnlyList<Night> nights,
         IReadOnlyDictionary<int, IReadOnlyList<DraftAssignment>> published,
@@ -331,12 +434,26 @@ internal sealed class PlanningSnapshotLoader(AppDbContext thisDb)
     {
         return await LoadNightsAsync(nights, await LoadTelescopesAsync(nights, cancellationToken), published, now, cancellationToken);
     }
+
+    /// <summary>Loads one night of several sites for planning them together.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The planning data of each site.</returns>
     public async Task<List<SiteSnapshot>> LoadSitesAsync(IReadOnlyList<Night> nights, DateTimeOffset now, CancellationToken cancellationToken)
     {
         //One night per site, with the pending blocks only.
         Dictionary<int, List<PlanningTelescope>> telescopes = await LoadTelescopesAsync(nights, cancellationToken);
         return ToSites(await LoadNightsAsync(nights, telescopes, NoPlans, now, cancellationToken));
     }
+
+    /// <summary>Loads one night of several sites for choosing the instruments to install.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <param name="telescopes">All the telescopes of the sites.</param>
+    /// <param name="instruments">All the instruments of the sites.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The planning data of each site.</returns>
     public async Task<List<SiteSnapshot>> LoadConfigurationsAsync(
         IReadOnlyList<Night> nights,
         IReadOnlyList<Telescope> telescopes,

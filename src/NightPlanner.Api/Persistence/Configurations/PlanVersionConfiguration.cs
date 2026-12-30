@@ -7,13 +7,16 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps versions of plans to the database.</summary>
 internal sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVersion>
 {
     #region Static
+    /// <summary>Name of the key column that refers to the number of a version.</summary>
     private const string VersionNumber = "VersionNumber";
     #endregion
 
     #region IEntityTypeConfiguration<PlanVersion>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<PlanVersion> builder)
     {
         builder.ToTable("plan_versions", table =>

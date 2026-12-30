@@ -13,8 +13,20 @@ using NightPlanner.Planning.Strategies;
 
 namespace NightPlanner.Api.Features.Plans.BuildDraft;
 
+/// <summary>Endpoint that builds a draft for a night of a site.</summary>
 internal static class BuildDraftEndpoint
 {
+    /// <summary>Checks the parameters, builds the draft and returns it.</summary>
+    /// <param name="siteId">Identifier of the site.</param>
+    /// <param name="date">Date of the night.</param>
+    /// <param name="db">Database of the application.</param>
+    /// <param name="handler">Handler that does the work.</param>
+    /// <param name="reader">Reader of the data.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <param name="strategy">Name of the planning strategy.</param>
+    /// <param name="optimizeOrder">Whether to reduce the overhead by changing the order of observations.</param>
+    /// <returns>Response 201 with the plan, or an error response.</returns>
+    /// <exception cref="UnreachableException">The draft that has just been saved cannot be read.</exception>
     private static async Task<Results<Created<PlanResponse>, ProblemHttpResult>> BuildAsync(
         int siteId,
         DateOnly date,
@@ -59,6 +71,9 @@ internal static class BuildDraftEndpoint
         return TypedResults.Created($"/api/plans/{draft.PlanId}", plan);
     }
 
+    /// <summary>Maps the endpoint.</summary>
+    /// <param name="app">Builder to which the endpoints are added.</param>
+    /// <returns>The same builder, so that calls can be chained.</returns>
     public static IEndpointRouteBuilder MapBuildDraft(this IEndpointRouteBuilder app)
     {
         RouteHandlerBuilder endpoint = app.MapPost("/api/sites/{siteId:int}/nights/{date}/plans", BuildAsync);

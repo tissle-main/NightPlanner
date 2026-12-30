@@ -7,9 +7,11 @@ using NightPlanner.Domain.Targets;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps data about the Moon to the database.</summary>
 internal sealed class MoonHourConfiguration : IEntityTypeConfiguration<MoonHour>
 {
     #region IEntityTypeConfiguration<MoonHour>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<MoonHour> builder)
     {
         builder.ToTable(table =>

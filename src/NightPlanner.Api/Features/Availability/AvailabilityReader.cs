@@ -14,12 +14,22 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Api.Features.Availability;
 
+/// <summary>Loads the needed data and searches for free time night by night.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
 internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisTimeProvider)
 {
     #region Static
+    /// <summary>Number of nights loaded first.</summary>
     private const int FirstBatchNights = 6;
+
+    /// <summary>Largest number of nights loaded at once.</summary>
     private const int MaxBatchNights = 48;
 
+    /// <summary>Returns the telescopes of the night that have a suitable instrument.</summary>
+    /// <param name="night">Night with its installed instruments.</param>
+    /// <param name="instruments">Suitable instruments by identifier.</param>
+    /// <returns>The telescopes of the night that have a suitable instrument.</returns>
     private static List<PlanningTelescope> TelescopesOf(Night night, Dictionary<int, PlanningInstrument> instruments)
     {
         //The change-over and slewing do not affect free time, so the telescopes themselves are not read.
@@ -38,6 +48,10 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
     #endregion
 
     #region Instance
+    /// <summary>Loads the instruments with all the required capabilities.</summary>
+    /// <param name="required">Capabilities that a single instrument must have.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The instruments with all the required capabilities.</returns>
     private async Task<Dictionary<int, PlanningInstrument>> LoadInstrumentsAsync(
         IReadOnlyList<string> required,
         CancellationToken cancellationToken
@@ -47,6 +61,13 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
         List<PlanningInstrument> instruments = await all.ToListAsync(cancellationToken);
         return instruments.Where(i => Capabilities.Covers(i.Capabilities, required)).ToDictionary(i => i.Id);
     }
+
+    /// <summary>Loads the nights of the period on which a suitable instrument is installed.</summary>
+    /// <param name="from">Start of the period, UTC.</param>
+    /// <param name="to">End of the period, UTC, exclusive.</param>
+    /// <param name="instrumentIds">Identifiers of the suitable instruments.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The nights of the period on which a suitable instrument is installed.</returns>
     private async Task<List<Night>> LoadNightsAsync(
         DateTimeOffset from,
         DateTimeOffset to,
@@ -59,6 +80,11 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
         );
         return await nights.OrderBy(n => n.Start).ThenBy(n => n.Id).ToListAsync(cancellationToken);
     }
+
+    /// <summary>Loads the assignments of the published plans by night.</summary>
+    /// <param name="nightIds">Identifiers of the nights.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The assignments of the published plans by night.</returns>
     private async Task<ILookup<int, DraftAssignment>> LoadOccupiedAsync(int[] nightIds, CancellationToken cancellationToken)
     {
         IQueryable<NightPlan> plans = thisDb.NightPlans.Where(p => p.Status == NightPlanStatus.Published && nightIds.Contains(p.NightId));
@@ -72,6 +98,11 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
             elementSelector: a => new DraftAssignment(a.ObservationBlockId, a.TelescopeId, a.InstrumentId, a.Start, a.End)
         );
     }
+
+    /// <summary>Loads the forecast for the nights by site.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The forecast for the nights by site.</returns>
     private async Task<ILookup<int, WeatherForecastHour>> LoadWeatherAsync(Night[] nights, CancellationToken cancellationToken)
     {
         //Forecast intervals last an hour, so the one that covers the start of a night begins less than an hour before it.
@@ -84,12 +115,23 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
         List<WeatherForecastHour> loaded = await hours.ToListAsync(cancellationToken);
         return loaded.ToLookup(w => w.SiteId);
     }
+
+    /// <summary>Loads the maintenance windows during the nights.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The maintenance windows during the nights.</returns>
     private async Task<List<MaintenanceWindow>> LoadMaintenanceAsync(Night[] nights, CancellationToken cancellationToken)
     {
         DateTimeOffset from = nights.Min(n => n.Start);
         DateTimeOffset to = nights.Max(n => n.End);
         return await thisDb.MaintenanceWindows.AsNoTracking().Where(w => w.Start < to && w.End > from).ToListAsync(cancellationToken);
     }
+
+    /// <summary>Loads the visibility of the target by night; empty when no target is given.</summary>
+    /// <param name="nightIds">Identifiers of the nights.</param>
+    /// <param name="targetId">Identifier of the target; null when it does not matter.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The visibility of the target by night; empty when no target is given.</returns>
     private async Task<ILookup<int, VisibilityWindow>> LoadVisibilityAsync(int[] nightIds, int? targetId, CancellationToken cancellationToken)
     {
         if(targetId is not int requested)
@@ -102,6 +144,14 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
         List<VisibilityWindow> loaded = await windows.ToListAsync(cancellationToken);
         return loaded.ToLookup(w => w.NightId);
     }
+
+    /// <summary>Searches a batch of nights.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <param name="request">Requirements for the free time.</param>
+    /// <param name="instruments">Suitable instruments by identifier.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The free intervals of the batch, ordered by start.</returns>
     private async Task<List<FreeIntervalResponse>> FindAsync(
         Night[] nights,
         AvailabilityRequest request,
@@ -137,6 +187,12 @@ internal sealed class AvailabilityReader(AppDbContext thisDb, TimeProvider thisT
         }
         return found;
     }
+
+    /// <summary>Returns the earliest free intervals, up to the limit.</summary>
+    /// <param name="request">Requirements for the free time.</param>
+    /// <param name="limit">Largest number of intervals to return.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The earliest free intervals, up to the limit.</returns>
     public async Task<AvailabilityResponse> ReadAsync(AvailabilityRequest request, int limit, CancellationToken cancellationToken)
     {
         //One snapshot for all queries: otherwise a plan could be combined with a forecast that has already replaced it.

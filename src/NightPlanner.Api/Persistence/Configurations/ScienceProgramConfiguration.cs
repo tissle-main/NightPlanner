@@ -5,13 +5,16 @@ using NightPlanner.Domain.Programs;
 
 namespace NightPlanner.Api.Persistence.Configurations;
 
+/// <summary>Maps science programs to the database.</summary>
 internal sealed class ScienceProgramConfiguration : IEntityTypeConfiguration<ScienceProgram>
 {
     #region Static
+    /// <summary>Name of the constraint that keeps the used and reserved time within the quota.</summary>
     public const string QuotaConstraint = "ck_programs_quota";
     #endregion
 
     #region IEntityTypeConfiguration<ScienceProgram>
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<ScienceProgram> builder)
     {
         builder.ToTable("programs", table =>

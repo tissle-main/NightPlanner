@@ -11,8 +11,15 @@ using NightPlanner.Planning.Forecasting;
 
 namespace NightPlanner.Api.Features.Forecasts.Run;
 
+/// <summary>Loads everything a forecast needs.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisSnapshots">Loader of the planning data.</param>
 internal sealed class ForecastLoader(AppDbContext thisDb, PlanningSnapshotLoader thisSnapshots)
 {
+    /// <summary>Loads the assignments of the published plans by night.</summary>
+    /// <param name="nights">Nights to load the data for.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The assignments of the published plans by night.</returns>
     private async Task<IReadOnlyDictionary<int, IReadOnlyList<DraftAssignment>>> LoadPublishedAsync(
         List<Night> nights,
         CancellationToken cancellationToken
@@ -25,6 +32,10 @@ internal sealed class ForecastLoader(AppDbContext thisDb, PlanningSnapshotLoader
         List<NightPlan> plans = await published.ToListAsync(cancellationToken);
         return plans.ToDictionary(p => p.NightId, p => p.ToChecked());
     }
+
+    /// <summary>Loads the series with the number of missed instances.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The series with the number of missed instances.</returns>
     private async Task<List<ForecastSeries>> LoadSeriesAsync(CancellationToken cancellationToken)
     {
         IQueryable<ForecastSeries> series = thisDb.CadenceSeries.OrderBy(s => s.Id).Select(
@@ -36,6 +47,12 @@ internal sealed class ForecastLoader(AppDbContext thisDb, PlanningSnapshotLoader
         );
         return await series.ToListAsync(cancellationToken);
     }
+
+    /// <summary>Loads the data of the horizon in one consistent state.</summary>
+    /// <param name="payload">Parameters of the job.</param>
+    /// <param name="now">Current time, UTC.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Everything the forecast needs.</returns>
     public async Task<ForecastInput> LoadAsync(ForecastPayload payload, DateTimeOffset now, CancellationToken cancellationToken)
     {
         //Several queries have to see the same state, and nothing is read from the database after them.

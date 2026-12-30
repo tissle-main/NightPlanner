@@ -10,6 +10,14 @@ using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
 namespace NightPlanner.Api.Features.ScheduleImports.Run;
 
+/// <summary>Runs an import as a background job.</summary>
+/// <param name="thisDb">Database of the application.</param>
+/// <param name="thisFiles">Store of the uploaded files.</param>
+/// <param name="thisArchive">Archive of past observations.</param>
+/// <param name="thisScopes">Creates a scope of services for each piece of work.</param>
+/// <param name="thisJson">Settings for reading JSON.</param>
+/// <param name="thisTimeProvider">Source of the current time.</param>
+/// <param name="thisLogger">Logger to write to.</param>
 internal sealed partial class ScheduleImportHandler(
     AppDbContext thisDb,
     ImportFileStore thisFiles,
@@ -21,12 +29,31 @@ internal sealed partial class ScheduleImportHandler(
 ) : IJobHandler
 {
     #region Static
+    /// <summary>Progress after the file is read, in percent.</summary>
     private const int ReadShare = 40;
+
+    /// <summary>Progress after the comparison with the archive, in percent.</summary>
     private const int CompareShare = 60;
+
+    /// <summary>Number of records between two progress reports.</summary>
     private const int RecordsPerReport = 25_000;
+
+    /// <summary>Estimated length of a short record, used to predict the number of records.</summary>
     private const int MinRecordLength = 100;
+
+    /// <summary>Largest number of records in a file.</summary>
     public const int MaxRecords = 1_000_000;
 
+    /// <summary>Logs the totals and timing of an import.</summary>
+    /// <param name="logger">Logger to write to.</param>
+    /// <param name="jobId">Identifier of the job.</param>
+    /// <param name="policy">Name of the policy for conflicts.</param>
+    /// <param name="records">Number of records.</param>
+    /// <param name="saved">Number of saved records.</param>
+    /// <param name="alreadyArchived">Number of records that were already in the archive.</param>
+    /// <param name="readMs">Time of reading the file, in milliseconds.</param>
+    /// <param name="checkMs">Time of comparing with the archive, in milliseconds.</param>
+    /// <param name="writeMs">Time of saving, in milliseconds.</param>
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Import {JobId} with policy {Policy}: {Records} records, {Saved} saved, {AlreadyArchived} already archived, "
@@ -46,6 +73,9 @@ internal sealed partial class ScheduleImportHandler(
     #endregion
 
     #region Instance
+    /// <summary>Loads the identifiers that records may refer to.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The known identifiers.</returns>
     private async Task<ImportReferences> LoadReferencesAsync(CancellationToken cancellationToken)
     {
         //The size is known in advance: a set of a million that grows by doubling leaves as much garbage as it holds.
@@ -65,6 +95,14 @@ internal sealed partial class ScheduleImportHandler(
             return thisDb.ObservationBlocks.Select(b => b.Id).AsAsyncEnumerable();
         }
     }
+
+    /// <summary>Reads the file and checks every record.</summary>
+    /// <param name="job">Job that is being done.</param>
+    /// <param name="limit">Largest number of items in each list of the report.</param>
+    /// <param name="progress">Reports the progress of the job.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The checked records.</returns>
+    /// <exception cref="DomainException">The file is missing, is not valid JSON or has too many records.</exception>
     private async Task<ImportCollector> ReadAsync(BackgroundJob job, int limit, JobProgress progress, CancellationToken cancellationToken)
     {
         await using FileStream file = thisFiles.Open(job.Id) ?? throw new DomainException(
@@ -104,6 +142,14 @@ internal sealed partial class ScheduleImportHandler(
             return recordCount % RecordsPerReport == 0;
         }
     }
+
+    /// <summary>Compares the records with the archive and chooses what to save.</summary>
+    /// <param name="job">Job that is being done.</param>
+    /// <param name="collector">Checked records of the file.</param>
+    /// <param name="payload">Parameters of the job.</param>
+    /// <param name="progress">Reports the progress of the job.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The records to save with the found conflicts.</returns>
     private async Task<ArchiveImportResult> SelectAsync(
         BackgroundJob job,
         ImportCollector collector,
@@ -135,6 +181,11 @@ internal sealed partial class ScheduleImportHandler(
         await progress.ReportAsync(job, CompareShare, BackgroundJob.MaxProgress, cancellationToken);
         return result;
     }
+
+    /// <summary>Runs all the steps of the import.</summary>
+    /// <param name="job">Job that is being done.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>Task that completes when the work is done.</returns>
     private async Task ImportAsync(BackgroundJob job, CancellationToken cancellationToken)
     {
         ImportPayload payload = JsonSerializer.Deserialize<ImportPayload>(job.Payload, JsonSerializerOptions.Web)!;
@@ -182,6 +233,7 @@ internal sealed partial class ScheduleImportHandler(
     #endregion
 
     #region IJobHandler
+    /// <inheritdoc />
     public async Task HandleAsync(BackgroundJob job, CancellationToken cancellationToken)
     {
         try
