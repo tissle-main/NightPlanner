@@ -2,15 +2,26 @@ using NightPlanner.Domain.Weather;
 
 namespace NightPlanner.DataGen.Internal;
 
+/// <summary>Generates weather forecasts.</summary>
 internal static class WeatherGenerator
 {
+    /// <summary>Number of the night that always has closed hours.</summary>
     private const int PartlyClosedNight = 2;
+
+    /// <summary>Number of the night that is always closed completely.</summary>
     private const int FullyClosedNight = 5;
 
+    /// <summary>Returns the start of the hour that contains the moment.</summary>
+    /// <param name="time">Moment to convert, UTC.</param>
+    /// <returns>The start of the hour that contains the moment.</returns>
     private static DateTimeOffset HourOf(DateTimeOffset time)
     {
         return new DateTimeOffset(time.Year, time.Month, time.Day, time.Hour, 0, 0, TimeSpan.Zero);
     }
+
+    /// <summary>Adds an hourly forecast to every night.</summary>
+    /// <param name="schedule">Generated nights.</param>
+    /// <param name="seed">Number that determines the generated values.</param>
     public static void Generate(NightSchedule schedule, ulong seed)
     {
         DataRandom random = new(seed, "weather");

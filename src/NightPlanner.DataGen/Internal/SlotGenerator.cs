@@ -5,12 +5,25 @@ using NightPlanner.Domain.Weather;
 
 namespace NightPlanner.DataGen.Internal;
 
+/// <summary>Fills the planned nights with slots that follow the rules of a valid plan.</summary>
 internal static class SlotGenerator
 {
+    /// <summary>Shortest slot, in minutes.</summary>
     private const int MinSlotMinutes = 20;
+
+    /// <summary>How many targets are tried for one slot.</summary>
     private const int TargetAttempts = 40;
+
+    /// <summary>Step forward when no slot is found, in minutes.</summary>
     private const int RetryMinutes = 30;
 
+    /// <summary>Returns the time needed after the previous slot, in minutes.</summary>
+    /// <param name="previous">Slot before the next one; null when there is none.</param>
+    /// <param name="telescope">Telescope of both slots.</param>
+    /// <param name="instrument">Instrument of the next slot.</param>
+    /// <param name="targetId">Target of the next slot.</param>
+    /// <param name="targets">Targets, ordered by identifier.</param>
+    /// <returns>The time needed after the previous slot, in minutes.</returns>
     private static int GapAfter(Slot? previous, Telescope telescope, Instrument instrument, int targetId, IReadOnlyList<Target> targets)
     {
         if(previous is null)
@@ -31,6 +44,14 @@ internal static class SlotGenerator
             return new SkyDirection(target.RightAscensionDeg, target.DeclinationDeg);
         }
     }
+
+    /// <summary>Fills one night of a telescope.</summary>
+    /// <param name="context">Night with its generated data.</param>
+    /// <param name="telescope">Telescope for the observations.</param>
+    /// <param name="installed">Instruments installed on the telescope.</param>
+    /// <param name="targets">Targets, ordered by identifier.</param>
+    /// <param name="random">Source of random values.</param>
+    /// <param name="slots">List to which the new slots are added.</param>
     private static void Fill(
         NightContext context,
         Telescope telescope,
@@ -104,6 +125,12 @@ internal static class SlotGenerator
             return minutes >= MinSlotMinutes && window.Start <= start && end <= window.End;
         }
     }
+
+    /// <summary>Generates the slots of all the planned nights.</summary>
+    /// <param name="catalog">Generated sites, telescopes, instruments and targets.</param>
+    /// <param name="schedule">Generated nights.</param>
+    /// <param name="seed">Number that determines the generated values.</param>
+    /// <returns>The generated slots.</returns>
     public static List<Slot> Generate(Catalog catalog, NightSchedule schedule, ulong seed)
     {
         DataRandom random = new(seed, "slots");

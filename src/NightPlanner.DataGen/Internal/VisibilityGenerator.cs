@@ -3,17 +3,34 @@ using NightPlanner.Domain.Targets;
 
 namespace NightPlanner.DataGen.Internal;
 
+/// <summary>Generates visibility windows of the targets.</summary>
 internal static class VisibilityGenerator
 {
+    /// <summary>Number of minutes in a day.</summary>
     private const int DayMinutes = 1440;
+
+    /// <summary>Shortest window that is kept, in minutes.</summary>
     private const int MinWindowMinutes = 30;
+
+    /// <summary>How much earlier a target rises every day, in minutes.</summary>
     private const int DailyShiftMinutes = 4;
+
+    /// <summary>Largest distance between the latitude of a site and the declination of a visible target, in degrees.</summary>
     private const int MaxDeclinationDistance = 70;
 
+    /// <summary>Returns a remainder that is never negative.</summary>
+    /// <param name="value">Dividend.</param>
+    /// <param name="divisor">Divisor, a positive number.</param>
+    /// <returns>The remainder, from zero up to the divisor, exclusive.</returns>
     private static int Modulo(int value, int divisor)
     {
         return ((value % divisor) + divisor) % divisor;
     }
+
+    /// <summary>Adds visibility windows to every night.</summary>
+    /// <param name="schedule">Generated nights.</param>
+    /// <param name="catalog">Generated sites, telescopes, instruments and targets.</param>
+    /// <param name="seed">Number that determines the generated values.</param>
     public static void Generate(NightSchedule schedule, Catalog catalog, ulong seed)
     {
         DataRandom random = new(seed, "visibility");

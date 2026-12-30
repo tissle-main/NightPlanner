@@ -10,6 +10,21 @@ using NightPlanner.Domain.Weather;
 
 namespace NightPlanner.DataGen;
 
+/// <summary>Complete set of generated data, ready to be stored.</summary>
+/// <param name="Sites">Sites.</param>
+/// <param name="Telescopes">Telescopes of all the sites.</param>
+/// <param name="Instruments">Instruments of all the sites.</param>
+/// <param name="Targets">Targets.</param>
+/// <param name="Programs">Science programs.</param>
+/// <param name="Nights">Nights with the installed instruments.</param>
+/// <param name="VisibilityWindows">Visibility of the targets.</param>
+/// <param name="WeatherForecastHours">Weather forecast by hour.</param>
+/// <param name="MoonHours">Data about the Moon by hour.</param>
+/// <param name="MaintenanceWindows">Maintenance windows of the telescopes.</param>
+/// <param name="Series">Series of repeated observations.</param>
+/// <param name="ObservationBlocks">Blocks, including the instances of the series.</param>
+/// <param name="Plans">Published and closed plans.</param>
+/// <param name="PlanVersions">Versions of these plans.</param>
 public sealed record DataSet(
     IReadOnlyList<Site> Sites,
     IReadOnlyList<Telescope> Telescopes,

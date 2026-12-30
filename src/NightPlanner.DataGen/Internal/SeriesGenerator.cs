@@ -4,10 +4,19 @@ using NightPlanner.Domain.Sites;
 
 namespace NightPlanner.DataGen.Internal;
 
+/// <summary>Generates series of repeated observations.</summary>
 internal static class SeriesGenerator
 {
+    /// <summary>Number of nights after the published ones over which the starts of the series are spread.</summary>
     private const int StartNights = 10;
 
+    /// <summary>Creates one instance with a known identifier.</summary>
+    /// <param name="series">Series of the instance.</param>
+    /// <param name="index">Zero-based position of the instance in the series.</param>
+    /// <param name="id">Identifier of the new block.</param>
+    /// <param name="template">Common properties of the instances.</param>
+    /// <param name="submittedAt">Moment of submission.</param>
+    /// <returns>The new block.</returns>
     private static ObservationBlock CreateInstance(CadenceSeries series, int index, int id, SeriesTemplate template, DateTimeOffset submittedAt)
     {
         ObservationBlock instance = new(
@@ -27,6 +36,13 @@ internal static class SeriesGenerator
         instance.JoinSeries(series.Id, index, series.NightsOf(index));
         return instance;
     }
+
+    /// <summary>Creates a series with a random period, tolerance and start.</summary>
+    /// <param name="profile">Amounts of data to generate.</param>
+    /// <param name="id">Identifier of the new series.</param>
+    /// <param name="options">Options of the generated data.</param>
+    /// <param name="random">Source of random values.</param>
+    /// <returns>The new series.</returns>
     private static CadenceSeries CreateSeries(ScaleProfile profile, int id, GenerationOptions options, DataRandom random)
     {
         int period = random.Between(3, 7);
@@ -45,6 +61,11 @@ internal static class SeriesGenerator
             Id = id,
         };
     }
+
+    /// <summary>Creates the common properties of the instances.</summary>
+    /// <param name="catalog">Generated sites, telescopes, instruments and targets.</param>
+    /// <param name="random">Source of random values.</param>
+    /// <returns>The common properties of the instances.</returns>
     private static SeriesTemplate CreateTemplate(Catalog catalog, DataRandom random)
     {
         Instrument instrument = random.Pick(catalog.Instruments);
@@ -56,6 +77,13 @@ internal static class SeriesGenerator
             MaxSeeing: random.Between(150, 250) / 100m
         );
     }
+
+    /// <summary>Generates all the series with their instances.</summary>
+    /// <param name="profile">Amounts of data to generate.</param>
+    /// <param name="catalog">Generated sites, telescopes, instruments and targets.</param>
+    /// <param name="blocks">Number of blocks that already have identifiers.</param>
+    /// <param name="options">Options of the generated data.</param>
+    /// <returns>The series and their instances.</returns>
     public static SeriesSet Generate(ScaleProfile profile, Catalog catalog, int blocks, GenerationOptions options)
     {
         //A stream of its own, so that the series do not change the rest of the data.

@@ -4,9 +4,13 @@ using NightPlanner.Domain.Targets;
 
 namespace NightPlanner.DataGen.Internal;
 
+/// <summary>Generates sites, telescopes, instruments and targets.</summary>
 internal static class CatalogGenerator
 {
+    /// <summary>Possible slew rates, in degrees per minute.</summary>
     private static readonly int[] SlewRates = [5, 8, 10];
+
+    /// <summary>Capabilities of the instruments by site.</summary>
     private static readonly string[][][] InstrumentKinds =
     [
         [
@@ -29,6 +33,11 @@ internal static class CatalogGenerator
         ],
     ];
 
+    /// <summary>Generates the telescopes of all the sites.</summary>
+    /// <param name="profile">Amounts of data to generate.</param>
+    /// <param name="sites">Generated sites.</param>
+    /// <param name="seed">Number that determines the generated values.</param>
+    /// <returns>The generated telescopes.</returns>
     private static List<Telescope> GenerateTelescopes(ScaleProfile profile, List<Site> sites, ulong seed)
     {
         DataRandom random = new(seed, "telescopes");
@@ -53,6 +62,12 @@ internal static class CatalogGenerator
         }
         return telescopes;
     }
+
+    /// <summary>Generates the instruments and allows them on telescopes of their sites.</summary>
+    /// <param name="profile">Amounts of data to generate.</param>
+    /// <param name="sites">Generated sites.</param>
+    /// <param name="telescopes">Generated telescopes.</param>
+    /// <returns>The generated instruments.</returns>
     private static List<Instrument> GenerateInstruments(ScaleProfile profile, List<Site> sites, IReadOnlyList<Telescope> telescopes)
     {
         List<Instrument> instruments = [];
@@ -79,6 +94,11 @@ internal static class CatalogGenerator
         }
         return instruments;
     }
+
+    /// <summary>Generates the whole catalog.</summary>
+    /// <param name="profile">Amounts of data to generate.</param>
+    /// <param name="seed">Number that determines the generated values.</param>
+    /// <returns>The generated catalog.</returns>
     public static Catalog Generate(ScaleProfile profile, ulong seed)
     {
         List<Site> sites = profile.Sites.Select(

@@ -3,8 +3,13 @@ using NightPlanner.Domain.Plans;
 
 namespace NightPlanner.DataGen;
 
+/// <summary>Generates test data.</summary>
+/// <remarks>The same options always give the same data.</remarks>
 public static class DataGenerator
 {
+    /// <summary>Generates a complete and consistent set of data.</summary>
+    /// <param name="options">Options of the generated data.</param>
+    /// <returns>The generated data.</returns>
     public static DataSet Generate(GenerationOptions options)
     {
         ScaleProfile profile = ScaleProfile.For(options.Scale);
