@@ -1,7 +1,11 @@
 namespace NightPlanner.Planning.ScheduleImports;
 
+/// <summary>Marks every imported assignment that conflicts with another one of the same file.</summary>
 internal static class ConflictMarking
 {
+    /// <summary>Marks the overlapping assignments of one telescope.</summary>
+    /// <param name="byStart">Assignments ordered by start, all of one telescope or instrument.</param>
+    /// <param name="marks">Marks by the position of the record in the file; new ones are added here.</param>
     private static void MarkOverlaps(ArraySegment<ImportedAssignment> byStart, ImportMarks[] marks)
     {
         //An earlier assignment overlaps this one when the latest of their ends is after its start, a later one when the very next one
@@ -24,6 +28,10 @@ internal static class ConflictMarking
             return latestEnd > current.Start || overlapsNext;
         }
     }
+
+    /// <summary>Marks the assignments of an instrument that overlap an earlier one on another telescope.</summary>
+    /// <param name="byStart">Assignments ordered by start, all of one telescope or instrument.</param>
+    /// <param name="marks">Marks by the position of the record in the file; new ones are added here.</param>
     private static void MarkOverlapsWithEarlier(ArraySegment<ImportedAssignment> byStart, ImportMarks[] marks)
     {
         //The latest end and the latest one on any other telescope are enough: at least one of them is not on the current telescope.
@@ -55,6 +63,10 @@ internal static class ConflictMarking
             return !isLatestTelescope && current.End > latestEndElsewhere;
         }
     }
+
+    /// <summary>Marks the assignments of an instrument that overlap a later one on another telescope.</summary>
+    /// <param name="byStart">Assignments ordered by start, all of one telescope or instrument.</param>
+    /// <param name="marks">Marks by the position of the record in the file; new ones are added here.</param>
     private static void MarkOverlapsWithLater(ArraySegment<ImportedAssignment> byStart, ImportMarks[] marks)
     {
         //The nearest later assignment on another telescope is also the one that starts first.
@@ -77,6 +89,10 @@ internal static class ConflictMarking
             return next < byStart.Count && byStart[next].Start < current.End;
         }
     }
+
+    /// <summary>Marks overlaps on the same telescope.</summary>
+    /// <param name="assignments">Assignments to search; they are sorted in place.</param>
+    /// <param name="marks">Marks by the position of the record in the file; new ones are added here.</param>
     public static void MarkTelescopes(ArraySegment<ImportedAssignment> assignments, ImportMarks[] marks)
     {
         assignments.AsSpan().Sort(ImportOrder.ByTelescope);
@@ -85,6 +101,10 @@ internal static class ConflictMarking
             MarkOverlaps(telescope, marks);
         }
     }
+
+    /// <summary>Marks overlaps of the same instrument on different telescopes.</summary>
+    /// <param name="assignments">Assignments to search; they are sorted in place.</param>
+    /// <param name="marks">Marks by the position of the record in the file; new ones are added here.</param>
     public static void MarkInstruments(ArraySegment<ImportedAssignment> assignments, ImportMarks[] marks)
     {
         assignments.AsSpan().Sort(ImportOrder.ByInstrument);
@@ -94,6 +114,10 @@ internal static class ConflictMarking
             MarkOverlapsWithLater(instrument, marks);
         }
     }
+
+    /// <summary>Marks all the records of a block that occurs more than once.</summary>
+    /// <param name="assignments">Assignments to search; they are sorted in place.</param>
+    /// <param name="marks">Marks by the position of the record in the file; new ones are added here.</param>
     public static void MarkDuplicates(ArraySegment<ImportedAssignment> assignments, ImportMarks[] marks)
     {
         assignments.AsSpan().Sort(ImportOrder.ByBlock);

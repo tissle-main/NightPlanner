@@ -1,7 +1,11 @@
 namespace NightPlanner.Planning.ScheduleImports;
 
+/// <summary>Counts all overlaps in a file and lists the first of them.</summary>
 internal static class OverlapSearch
 {
+    /// <summary>Counts the overlapping pairs without listing them.</summary>
+    /// <param name="byStart">Assignments ordered by start, all of one telescope or instrument.</param>
+    /// <returns>Number of the overlapping pairs.</returns>
     private static long Count(ArraySegment<ImportedAssignment> byStart)
     {
         //Every earlier assignment overlaps the current one unless it has already ended. Whatever has ended by the start of the
@@ -29,6 +33,10 @@ internal static class OverlapSearch
             return ended < ends.Length && ends[ended] <= moment;
         }
     }
+
+    /// <summary>Counts the pairs that overlap on the same instrument and the same telescope.</summary>
+    /// <param name="assignments">Assignments to search; they are sorted in place.</param>
+    /// <returns>Number of the overlapping pairs.</returns>
     private static long CountOnSameTelescope(ArraySegment<ImportedAssignment> assignments)
     {
         //One more sort instead of a copy per telescope: with a single instrument the copies would take as much memory as the import.
@@ -36,6 +44,10 @@ internal static class OverlapSearch
         IEnumerable<ArraySegment<ImportedAssignment>> instruments = ImportGroups.Of(assignments, a => a.InstrumentId);
         return instruments.SelectMany(i => ImportGroups.Of(i, a => a.TelescopeId)).Sum(t => Count(t));
     }
+
+    /// <summary>Returns the overlapping pairs one by one.</summary>
+    /// <param name="byStart">Assignments ordered by start, all of one telescope or instrument.</param>
+    /// <returns>The overlapping pairs one by one.</returns>
     private static IEnumerable<Overlap> List(ArraySegment<ImportedAssignment> byStart)
     {
         for(int i = 0; i < byStart.Count; i++)
@@ -51,6 +63,10 @@ internal static class OverlapSearch
             return later < byStart.Count && byStart[later].Start < byStart[earlier].End;
         }
     }
+
+    /// <summary>Returns the overlapping pairs that are on different telescopes.</summary>
+    /// <param name="byStart">Assignments ordered by start, all of one telescope or instrument.</param>
+    /// <returns>The overlapping pairs that are on different telescopes.</returns>
     private static IEnumerable<Overlap> ListAcrossTelescopes(ArraySegment<ImportedAssignment> byStart)
     {
         //Assignments of the same telescope are jumped over in one step. Walking through them would make the search quadratic
@@ -81,6 +97,11 @@ internal static class OverlapSearch
             return later < byStart.Count && byStart[later].Start < byStart[earlier].End;
         }
     }
+
+    /// <summary>Finds overlaps on the same telescope.</summary>
+    /// <param name="assignments">Assignments to search; they are sorted in place.</param>
+    /// <param name="limit">Largest number of items in each list of the report.</param>
+    /// <returns>The first overlaps and the number of all of them.</returns>
     public static Excerpt<Overlap> OnTelescopes(ArraySegment<ImportedAssignment> assignments, int limit)
     {
         //Sorts in place, here and below: a copy of a million records would take another 32 MB.
@@ -88,6 +109,11 @@ internal static class OverlapSearch
         List<ArraySegment<ImportedAssignment>> telescopes = ImportGroups.Of(assignments, a => a.TelescopeId).ToList();
         return new Excerpt<Overlap>(telescopes.Sum(t => Count(t)), telescopes.SelectMany(List).Take(limit).ToList());
     }
+
+    /// <summary>Finds overlaps of the same instrument on different telescopes.</summary>
+    /// <param name="assignments">Assignments to search; they are sorted in place.</param>
+    /// <param name="limit">Largest number of items in each list of the report.</param>
+    /// <returns>The first overlaps and the number of all of them.</returns>
     public static Excerpt<Overlap> OfInstruments(ArraySegment<ImportedAssignment> assignments, int limit)
     {
         long sameTelescope = CountOnSameTelescope(assignments);

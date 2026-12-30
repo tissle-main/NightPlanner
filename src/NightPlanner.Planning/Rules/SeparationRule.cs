@@ -3,19 +3,35 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Planning.Rules;
 
+/// <summary>Base of the rules that keep a distance between two assignments.</summary>
 internal abstract class SeparationRule : IPlanningRule
 {
     #region Static
+    /// <summary>Formats the time of an assignment for a message.</summary>
+    /// <param name="assignment">Assignment to look at.</param>
+    /// <param name="conditions">Conditions of the night.</param>
+    /// <returns>The start and the end as text.</returns>
     private static string Interval(PlannedAssignment assignment, NightConditions conditions)
     {
         DateTimeOffset start = conditions.TimeOf(assignment.Start);
         DateTimeOffset end = conditions.TimeOf(assignment.End);
         return string.Create(CultureInfo.InvariantCulture, $"{start:HH:mm}-{end:HH:mm}");
     }
+
+    /// <summary>Orders two assignments, so that a conflict of a pair is reported once.</summary>
+    /// <param name="first">First assignment.</param>
+    /// <param name="second">Second assignment.</param>
+    /// <returns><c>true</c> if the first assignment comes earlier; otherwise, <c>false</c>.</returns>
     private static bool IsBefore(PlannedAssignment first, PlannedAssignment second)
     {
         return (first.Start, first.Block.Id).CompareTo((second.Start, second.Block.Id)) < 0;
     }
+
+    /// <summary>Returns the starts that leave less than the required gap before or after the other assignment.</summary>
+    /// <param name="other">Assignment that limits the block.</param>
+    /// <param name="durationMinutes">Duration of the observation, in minutes.</param>
+    /// <param name="gapMinutes">Required gap, in minutes.</param>
+    /// <returns>The starts that leave less than the required gap before or after the other assignment.</returns>
     protected static StartRange ClosestStarts(PlannedAssignment other, int durationMinutes, int gapMinutes)
     {
         //Starts at which a block of this duration would be closer to the other assignment than the gap.
@@ -24,7 +40,16 @@ internal abstract class SeparationRule : IPlanningRule
     #endregion
 
     #region Instance
+    /// <summary>Explanation of the conflict for the user.</summary>
     protected abstract string Description { get; }
+
+    /// <summary>Returns the starts forbidden by another assignment, taking into account targets of opportunity between them.</summary>
+    /// <param name="block">Observation block.</param>
+    /// <param name="slot">Telescope with the instrument for the observation.</param>
+    /// <param name="durationMinutes">Duration of the observation, in minutes.</param>
+    /// <param name="other">Assignment that limits the block.</param>
+    /// <param name="plan">Plan of the night.</param>
+    /// <returns>The forbidden starts, or null when there are none.</returns>
     private StartRange? FindForbidden(PlanningBlock block, InstrumentSlot slot, int durationMinutes, PlannedAssignment other, PlanState plan)
     {
         StartRange? forbidden = ForbiddenStarts(block, slot, durationMinutes, other, plan.Conditions);
@@ -62,7 +87,20 @@ internal abstract class SeparationRule : IPlanningRule
         }
         return range;
     }
+
+    /// <summary>Returns the assignments that the rule compares with a block on the slot.</summary>
+    /// <param name="slot">Telescope with the instrument for the observation.</param>
+    /// <param name="plan">Plan of the night.</param>
+    /// <returns>The assignments that the rule compares with a block on the slot.</returns>
     protected abstract IReadOnlyList<PlannedAssignment> Neighbours(InstrumentSlot slot, PlanState plan);
+
+    /// <summary>Returns the starts at which the block would be too close to the other assignment, or null when any distance is fine.</summary>
+    /// <param name="block">Observation block.</param>
+    /// <param name="slot">Telescope with the instrument for the observation.</param>
+    /// <param name="durationMinutes">Duration of the observation, in minutes.</param>
+    /// <param name="other">Assignment that limits the block.</param>
+    /// <param name="conditions">Conditions of the night.</param>
+    /// <returns>The starts at which the block would be too close to the other assignment, or null when any distance is fine.</returns>
     protected abstract StartRange? ForbiddenStarts(
         PlanningBlock block,
         InstrumentSlot slot,
@@ -70,6 +108,12 @@ internal abstract class SeparationRule : IPlanningRule
         PlannedAssignment other,
         NightConditions conditions
     );
+
+    /// <summary>Returns the time the rule requires between two adjacent assignments, in minutes.</summary>
+    /// <param name="previous">Earlier of the two assignments.</param>
+    /// <param name="next">Later of the two assignments.</param>
+    /// <param name="conditions">Conditions of the night.</param>
+    /// <returns>The time the rule requires between two adjacent assignments, in minutes.</returns>
     public int GapAfter(PlannedAssignment previous, PlannedAssignment next, NightConditions conditions)
     {
         //The minutes this rule requires between two adjacent assignments of one telescope.
@@ -80,6 +124,12 @@ internal abstract class SeparationRule : IPlanningRule
         }
         return 0;
     }
+
+    /// <summary>Returns the forbidden starts for each assignment that limits the block.</summary>
+    /// <param name="block">Observation block.</param>
+    /// <param name="slot">Telescope with the instrument for the observation.</param>
+    /// <param name="plan">Plan of the night.</param>
+    /// <returns>The forbidden starts for each assignment that limits the block.</returns>
     public IEnumerable<Separation> SeparationsOf(PlanningBlock block, InstrumentSlot slot, PlanState plan)
     {
         foreach(PlannedAssignment other in Neighbours(slot, plan))
@@ -97,17 +147,25 @@ internal abstract class SeparationRule : IPlanningRule
     #endregion
 
     #region IPlanningRule
+    /// <inheritdoc />
     public abstract string Code { get; }
+
+    /// <inheritdoc />
     public abstract bool AppliesToTargetOfOpportunity { get; }
+
+    /// <inheritdoc />
     public string? UnscheduledReason
     {
         get => UnscheduledReasons.NoFreeTime;
     }
+
+    /// <inheritdoc />
     public bool DependsOnPlan
     {
         get => true;
     }
 
+    /// <inheritdoc />
     public StartWindows Restrict(PlanningBlock block, InstrumentSlot slot, PlanState plan, StartWindows starts)
     {
         foreach(Separation separation in SeparationsOf(block, slot, plan))
@@ -120,6 +178,8 @@ internal abstract class SeparationRule : IPlanningRule
         }
         return starts;
     }
+
+    /// <inheritdoc />
     public IEnumerable<RuleViolation> Check(PlannedAssignment assignment, PlanState plan)
     {
         //A conflicting pair is reported once, by its later assignment.

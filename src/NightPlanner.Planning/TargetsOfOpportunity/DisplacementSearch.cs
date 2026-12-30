@@ -3,9 +3,17 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Planning.TargetsOfOpportunity;
 
+/// <summary>Searches for the place where a target of opportunity displaces the least value.</summary>
+/// <param name="thisRules">Rules of planning.</param>
+/// <param name="thisPlan">Plan in which places are looked for.</param>
+/// <param name="thisMovable">Assignments that can be displaced, by block.</param>
 internal sealed class DisplacementSearch(RuleSet thisRules, PlanState thisPlan, IReadOnlyDictionary<int, PlannedAssignment> thisMovable)
 {
     #region Static
+    /// <summary>Returns the starts among which the cheapest one is found.</summary>
+    /// <param name="possible">Starts that the conditions of the night allow.</param>
+    /// <param name="separations">Starts that other assignments make impossible.</param>
+    /// <returns>The starts among which the cheapest one is found.</returns>
     private static List<int> CandidateStarts(StartWindows possible, IEnumerable<Separation> separations)
     {
         //The cost falls only right after the end of a forbidden range, so the earliest of the cheapest starts is one of these.
@@ -39,12 +47,22 @@ internal sealed class DisplacementSearch(RuleSet thisRules, PlanState thisPlan, 
     #endregion
 
     #region Instance
+    /// <summary>Finds what has to be displaced together.</summary>
     private readonly DependentAssignments dependents = new(thisMovable);
 
+    /// <summary>Tells whether the assignment that is in the way can be displaced.</summary>
+    /// <param name="separation">Assignment that limits the block.</param>
+    /// <returns><c>true</c> if the assignment that is in the way can be displaced; otherwise, <c>false</c>.</returns>
     private bool IsMovable(Separation separation)
     {
         return thisMovable.ContainsKey(separation.Other.Block.Id);
     }
+
+    /// <summary>Returns the cheapest place on the slot, the earliest of equal ones, or null when there is none.</summary>
+    /// <param name="block">Observation block.</param>
+    /// <param name="slot">Telescope with the instrument for the observation.</param>
+    /// <param name="possible">Starts that the conditions of the night allow.</param>
+    /// <returns>The cheapest place on the slot, the earliest of equal ones, or null when there is none.</returns>
     public Displacement? FindCheapest(PlanningBlock block, InstrumentSlot slot, StartWindows possible)
     {
         ILookup<bool, Separation> separations = thisRules.SeparationsOf(block, slot, thisPlan).ToLookup(IsMovable);
@@ -88,11 +106,19 @@ internal sealed class DisplacementSearch(RuleSet thisRules, PlanState thisPlan, 
             return best is null || cost < best.Cost;
         }
     }
+
+    /// <summary>Returns the assignments that are in the way of the new one.</summary>
+    /// <param name="assignment">New assignment.</param>
+    /// <returns>The assignments that are in the way of the new one.</returns>
     public IReadOnlyList<PlannedAssignment> OverlappedBy(PlannedAssignment assignment)
     {
         IEnumerable<Separation> separations = thisRules.SeparationsOf(assignment.Block, assignment.Slot, thisPlan);
         return separations.Where(s => s.Forbidden.Contains(assignment.Start)).Select(s => s.Other).DistinctBy(o => o.Block.Id).ToList();
     }
+
+    /// <summary>Returns the assignments with everything that depends on them, ordered by start.</summary>
+    /// <param name="overlapped">Assignments that are in the way.</param>
+    /// <returns>The assignments with everything that depends on them, ordered by start.</returns>
     public IReadOnlyList<PlannedAssignment> WithDependents(IEnumerable<PlannedAssignment> overlapped)
     {
         IEnumerable<PlannedAssignment> all = overlapped.SelectMany(this.dependents.With).DistinctBy(a => a.Block.Id);

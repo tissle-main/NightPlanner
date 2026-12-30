@@ -3,9 +3,15 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Planning.Strategies;
 
+/// <summary>Fills the free time of a plan greedily.</summary>
+/// <param name="thisPlan">Plan to fill in place.</param>
+/// <param name="thisSearch">Search for possible places in the plan.</param>
 internal sealed class GreedyFill(PlanState thisPlan, PlacementSearch thisSearch)
 {
     #region Static
+    /// <summary>Returns the direct dependents of each block.</summary>
+    /// <param name="snapshot">Planning data of the night.</param>
+    /// <returns>The direct dependents of each block.</returns>
     private static ILookup<int, PlanningBlock> FindDependents(PlanningSnapshot snapshot)
     {
         IEnumerable<(PlanningBlock Block, int PredecessorId)> edges = snapshot.Blocks.SelectMany(
@@ -20,12 +26,19 @@ internal sealed class GreedyFill(PlanState thisPlan, PlacementSearch thisSearch)
     #endregion
 
     #region Instance
+    /// <summary>Direct dependents of each block.</summary>
     private readonly ILookup<int, PlanningBlock> dependents = FindDependents(thisPlan.Conditions.Snapshot);
 
+    /// <summary>Tells whether another block of the plan directly depends on this one.</summary>
+    /// <param name="block">Observation block.</param>
+    /// <returns><c>true</c> if another block of the plan directly depends on this one; otherwise, <c>false</c>.</returns>
     public bool HasPlannedDependents(PlanningBlock block)
     {
         return this.dependents[block.Id].Any(d => thisPlan.Find(d.Id) is not null);
     }
+
+    /// <summary>Adds blocks by decreasing score until none of them fits.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
     public void Run(CancellationToken cancellationToken)
     {
         PriorityQueue<PlanningBlock, (int NegativeScore, int BlockId)> queue = new();

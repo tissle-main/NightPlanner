@@ -5,12 +5,21 @@ using NightPlanner.Planning.Strategies;
 
 namespace NightPlanner.Planning.Replanning;
 
+/// <summary>Adapts a published plan to changed conditions with as few changes as possible.</summary>
 public static class NightReplanner
 {
+    /// <summary>Creates the state of the plan for further changes.</summary>
+    /// <param name="night">Night with its published plan.</param>
+    /// <returns>The state of the plan.</returns>
     private static PlanState Open(PublishedNight night)
     {
         return PlanState.Of(new NightConditions(night.Snapshot.WithoutPlan(night.Assignments)), night.Assignments);
     }
+
+    /// <summary>Returns the blocks that have not started and whose time has not come yet.</summary>
+    /// <param name="night">Night with its published plan.</param>
+    /// <param name="plan">Plan of the night.</param>
+    /// <returns>The blocks that have not started and whose time has not come yet.</returns>
     private static HashSet<int> FindMovable(PublishedNight night, PlanState plan)
     {
         //The statuses come from the published plan: in the snapshot without the plan its scheduled blocks are pending.
@@ -18,10 +27,20 @@ public static class NightReplanner
         IEnumerable<int> scheduled = night.Snapshot.Blocks.Where(b => b.Status == ObservationBlockStatus.Scheduled).Select(b => b.Id);
         return scheduled.Where(id => plan.Find(id)?.Start >= now).ToHashSet();
     }
+
+    /// <summary>Returns the values that identify the same violation in two checks.</summary>
+    /// <param name="violation">Violation to identify.</param>
+    /// <returns>The values that identify the same violation in two checks.</returns>
     private static (string Rule, int BlockId, int? ConflictsWith) KeyOf(RuleViolation violation)
     {
         return (violation.Rule, violation.BlockId, violation.ConflictsWith);
     }
+
+    /// <summary>Removes the assignments that break the given rule and those that become impossible without them.</summary>
+    /// <param name="night">Night with its published plan.</param>
+    /// <param name="rule">Code of the rule whose violations are removed.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The removed assignments with the value of the plan before the change.</returns>
     public static NightRemoval RemoveViolating(PublishedNight night, string rule, CancellationToken cancellationToken)
     {
         PlanState plan = Open(night);
@@ -72,6 +91,11 @@ public static class NightReplanner
             return consequences.OrderBy(v => v.ConflictsWith is not null).ThenByDescending(v => plan.Find(v.BlockId)!.Start).FirstOrDefault();
         }
     }
+
+    /// <summary>Adds blocks to the free time of the plan and leaves the existing assignments in place.</summary>
+    /// <param name="night">Night with its published plan.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The added assignments with the new value of the plan.</returns>
     public static NightRefill Fill(PublishedNight night, CancellationToken cancellationToken)
     {
         //Only adds assignments, so everything that is already in the plan keeps its telescope and time.

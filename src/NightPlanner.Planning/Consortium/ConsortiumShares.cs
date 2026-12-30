@@ -2,8 +2,12 @@ using NightPlanner.Planning.Snapshots;
 
 namespace NightPlanner.Planning.Consortium;
 
+/// <summary>Splits the shared blocks and quotas between sites, so that the sites can be planned independently.</summary>
 internal static class ConsortiumShares
 {
+    /// <summary>Gives every block to exactly one site that can observe it.</summary>
+    /// <param name="sites">Plannings of all the sites.</param>
+    /// <returns>The blocks of each site, in the order of the sites.</returns>
     private static List<PlanningBlock>[] SplitBlocks(IReadOnlyList<SitePlanning> sites)
     {
         ILookup<int, int> sitesOf = sites.Index().SelectMany(
@@ -39,6 +43,10 @@ internal static class ConsortiumShares
             return (decimal)demand[site] / sites[site].Snapshot.Telescopes.Count;
         }
     }
+
+    /// <summary>Returns the blocks and the part of each quota that every site may use.</summary>
+    /// <param name="sites">Plannings of all the sites.</param>
+    /// <returns>The blocks and the part of each quota that every site may use.</returns>
     public static IReadOnlyList<SiteShare> Split(IReadOnlyList<SitePlanning> sites)
     {
         List<PlanningBlock>[] owned = SplitBlocks(sites);

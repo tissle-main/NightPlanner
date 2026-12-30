@@ -5,20 +5,36 @@ using NightPlanner.Planning.Strategies;
 
 namespace NightPlanner.Planning.Consortium;
 
+/// <summary>Planning of one site within a common night.</summary>
 internal sealed class SitePlanning
 {
+    /// <summary>Search that keeps the starts allowed by the conditions of the night, which are the same at every step.</summary>
     private readonly PlacementSearch conditionsSearch;
+
+    /// <summary>Current state of the plan.</summary>
     private PlanState plan;
+
+    /// <summary>Result of the order optimization; null when it was not requested.</summary>
     private OrderOptimization? optimization;
 
+    /// <summary>Planned site.</summary>
     public int SiteId { get; }
+
+    /// <summary>Data the site is planned from.</summary>
     public PlanningSnapshot Snapshot { get; }
+
+    /// <summary>Blocks that the conditions of the night allow at this site, ordered by identifier.</summary>
     public IReadOnlyList<PlanningBlock> Placeable { get; }
+
+    /// <summary>Current assignments of the site.</summary>
     public IReadOnlyList<PlannedAssignment> Assignments
     {
         get => this.plan.Assignments;
     }
 
+    /// <summary>Prepares the planning of a site and finds the blocks that can be observed there.</summary>
+    /// <param name="site">Site with its planning data.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
     public SitePlanning(SiteSnapshot site, CancellationToken cancellationToken)
     {
         SiteId = site.SiteId;
@@ -36,6 +52,9 @@ internal sealed class SitePlanning
         }
     }
 
+    /// <summary>Replaces the blocks and quotas of the plan and keeps its assignments.</summary>
+    /// <param name="blocks">Blocks that the site may use.</param>
+    /// <param name="programs">Programs with the quotas that the site may use.</param>
     private void Restart(IEnumerable<PlanningBlock> blocks, IEnumerable<PlanningProgram> programs)
     {
         //The same assignments under other limits: the conditions of a plan do not change once it is created.
@@ -50,6 +69,10 @@ internal sealed class SitePlanning
         }
         this.plan = restarted;
     }
+
+    /// <summary>Restarts the plan with everything that the other sites have not taken.</summary>
+    /// <param name="elsewhere">Assignments of the other sites.</param>
+    /// <param name="blocks">Blocks that the site may use.</param>
     private void RestartBeside(IReadOnlyList<PlannedAssignment> elsewhere, IReadOnlyList<PlanningBlock> blocks)
     {
         //The site can use everything that the other sites have not taken.
@@ -68,6 +91,12 @@ internal sealed class SitePlanning
             };
         }
     }
+
+    /// <summary>Fills an empty plan within the share of the site.</summary>
+    /// <param name="share">Blocks and quotas that the site may use.</param>
+    /// <param name="strategy">Strategy that fills the plan.</param>
+    /// <param name="optimizeOrder">Whether to reduce the overhead by changing the order of observations.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
     public void Fill(SiteShare share, IPlanningStrategy strategy, bool optimizeOrder, CancellationToken cancellationToken)
     {
         Restart(share.Blocks, share.Programs);
@@ -78,6 +107,10 @@ internal sealed class SitePlanning
             this.optimization = new OrderOptimizer(RuleSet.Standard, this.plan, search).Run(cancellationToken);
         }
     }
+
+    /// <summary>Adds blocks that still fit after the other sites were planned.</summary>
+    /// <param name="elsewhere">Assignments of the other sites.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
     public void Refill(IReadOnlyList<PlannedAssignment> elsewhere, CancellationToken cancellationToken)
     {
         RestartBeside(elsewhere, Placeable);
@@ -91,6 +124,11 @@ internal sealed class SitePlanning
             };
         }
     }
+
+    /// <summary>Returns the draft with the reasons why the remaining blocks are not in it.</summary>
+    /// <param name="elsewhere">Assignments of the other sites.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The draft with the reasons why the remaining blocks are not in it.</returns>
     public SiteDraft Finish(IReadOnlyList<PlannedAssignment> elsewhere, CancellationToken cancellationToken)
     {
         RestartBeside(elsewhere, Snapshot.Blocks);
