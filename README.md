@@ -369,6 +369,7 @@ dotnet run --project src/NightPlanner.Api
 
 ## Документація
 
+- [docs/](docs/README.md) — як працює система, розділ за розділом, з посиланнями на код
 - [ARCHITECTURE.md](ARCHITECTURE.md) — архітектура і прийняті рішення
 - [ALGORITHMS.md](ALGORITHMS.md) — алгоритми, складність, заміри
 - [PROGRESS.md](PROGRESS.md) — щоденний прогрес
